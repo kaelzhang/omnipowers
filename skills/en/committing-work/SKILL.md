@@ -1,6 +1,6 @@
 ---
 name: committing-work
-description: Use when staging or committing changes ("commit", "git commit", "提交") — you MUST form one coherent verified commit with explicit paths and zero tool attribution, and you MUST NOT commit or push unprompted after every intermediate edit
+description: Use when staging or committing changes ("commit", "git commit", "commit changes") — you MUST form one coherent verified commit with explicit paths and zero tool attribution, and you MUST NOT commit or push unprompted after every intermediate edit
 ---
 
 # Committing Work
@@ -17,8 +17,7 @@ EVERY COMMIT IS ONE COHERENT VERIFIED CHANGE, STAGED AND COMMITTED BY EXPLICIT P
 
 - Multi-step implementation or debugging is still in flight → you MUST NOT create intermediate micro-commits after every small edit.
 - A coherent milestone is complete and verified, or the user asks to commit → you MUST form the commit under this skill, yielding to the host's declared `vcs` policy when present.
-- Pushing to a remote (`git push`) → you MUST push ONLY when the user explicitly asks to push, the host's declared `vcs` policy requires pushing, or `finishing-a-development-branch` integrates a target branch that tracks a remote.
-- None of those push conditions holds → you MUST keep commits local and state what was committed locally.
+- Unless the user explicitly asks to push, the host's declared `vcs` policy requires pushing, or `finishing-a-development-branch` pushes a feature branch to open a PR under a declared host PR workflow → you MUST NOT run `git push`, and you MUST keep commits local and report the local commits.
 
 ## 1. Coherent Unit & Explicit Staging
 
@@ -38,14 +37,14 @@ EVERY COMMIT IS ONE COHERENT VERIFIED CHANGE, STAGED AND COMMITTED BY EXPLICIT P
 
 ## 3. Explicit Pathspec & Standalone Message
 
-- Concluding an in-progress merge, rebase, cherry-pick, or revert where Git rejects pathspecs → read @mid-operation-commit.md and apply it.
+- Concluding an in-progress merge, rebase, cherry-pick, or revert where Git rejects pathspecs → read `@mid-operation-commit.md` and apply it.
 - Outside that mid-operation case → `git commit` (including content-changing `--amend`) MUST list explicit paths after `--`, with zero edits between reading the staged diff and committing:
 
 ```bash
 git commit -m "<subject>" -- path/to/file path/to/other
 ```
 
-- The host has no commit-message convention in user instructions, `vcs` policy, contributor docs, or recent `git log` → read @message-convention.md and apply it.
+- The host has no commit-message convention in user instructions, `vcs` policy, contributor docs, or recent `git log` → read `@message-convention.md` and apply it.
 - Writing any commit message → the subject and body MUST stand alone without relying on chat history, and breaking changes MUST carry the host's breaking-change marker (or `!` / `BREAKING CHANGE:`).
 - Writing any commit message → you MUST NOT credit any model, agent, assistant, CLI, or harness (including `Co-Authored-By:` or `Generated-by:` variants), stripping or amending away any default harness trailer before publication.
 

@@ -27,18 +27,21 @@ description: 在完整里程碑即将合并、创建 pull request 或发布，�
 
 ## 1. 分流与范围
 
-- 开展检查点评审时 → 你 MUST 将 diff 范围覆盖整个里程碑，而非仅取 `HEAD~1`：
+- 为检查点评审计算 `BASE_SHA..HEAD_SHA` 前 → 你 MUST 先检查 `git status --porcelain`；里程碑改动仍未提交在工作树中或 `BASE_SHA == HEAD_SHA` 时，你 MUST 先按 `committing-work` 提交已验证的里程碑（或在用户明确要求提交前评审时显式纳入工作树 diff `git diff {BASE_SHA}`），绝不评审空的 `{BASE_SHA}..{HEAD_SHA}` 范围。
+- 对已提交的里程碑历史开展检查点评审时 → 你 MUST 将 diff 范围覆盖整个里程碑，而非仅取 `HEAD~1`：
 
 ```bash
+git status --porcelain
 BASE_SHA=$(git merge-base HEAD <target-branch>)
 HEAD_SHA=$(git rev-parse HEAD)
 ```
 
-- 开展检查点评审时 → 读 @reviewer-brief.md 并照做。
+- 开展检查点评审时 → 读 `@reviewer-brief.md` 并照做。
 - 检查点评审有可用 subagent 时 → 你 MUST 填好 `{DESCRIPTION}`、`{PLAN_OR_REQUIREMENTS}`、`{BASE_SHA}` 与 `{HEAD_SHA}`，派发一名只读独立评审 subagent。
 - 没有可用 subagent 时 → 你 MUST 先以只读方式冷读完整 `BASE_SHA..HEAD_SHA` diff 记录发现项，再进入修复。
 - 宿主已发布 `standards` 检查清单且执行标准审计时 → 你 MUST 原样依据此清单审计，不在中途改写清单。
-- 宿主没有 `standards` 检查清单、且用户未要求编写持久清单而执行标准审计时 → 读 @code-smells.md 并照做，不预先执行多轮清单生成。
+- 宿主没有 `standards` 检查清单且用户未要求编写持久清单而执行标准审计时 → 读 `@code-smells.md` 并照做。
+- 用户未要求编写持久检查清单而执行标准审计时 → 你 MUST NOT 在审计前预先执行多轮清单生成。
 - 用户明确要求为项目创建持久审计检查清单时 → 你 MUST 结合代码库单轮起草清单，按 `confirming-with-the-user` 确认后写入解析后的 `standards` 路径。
 
 ## 2. 严格度与严重程度

@@ -2,23 +2,14 @@
 
 > 本文中全大写的规范关键词 MUST、MUST NOT、REQUIRED、SHALL、SHALL NOT、SHOULD、SHOULD NOT、RECOMMENDED、MAY、OPTIONAL 按 BCP 14（RFC 2119、RFC 8174）解释，且仅在全大写时具有规范含义。
 
-## 安装内容
+## 轮次结束闸门契约
 
-- 用户已开启模式时 → 你 MUST NOT 再次请求安装闸门的授权。
-- 确认模式已启用时 → 你 MUST 点明修改的文件。
+- 启用连续工作模式时 → 你 MUST 直接安装闸门而不额外请求许可，在确认启用时 MUST 点明所修改的配置文件，且 MUST NOT 安装无条件阻塞的闸门变体。
+- 每种宿主闸门安装结果 MUST 在轮次结束前运行、在拒绝时阻止结束轮次、将打印的发现项送达 agent，并在相同状态重复触发时自动放行以避免死锁。
 
-## 轮次结束契约
+## Claude Code（`.claude/settings.local.json`）
 
-对每种宿主机制，安装结果 MUST 满足以下四项：
-
-- 在 agent 即将结束轮次时运行，而非结束后运行；
-- 它的拒绝信号（非零退出状态或结构化继续决策）能阻止轮次结束；
-- 闸门输出的文本能送达 agent，而非只写入日志；
-- 无法清除的发现项不会永久阻塞。
-
-- 闸门变体无条件阻塞时 → 你 MUST NOT 安装它。
-
-## Claude Code
+- 运行在 Claude Code 中时 → 你 MUST 将本技能目录下的 `checkpoint.sh` 复制到 `.claude/hooks/checkpoint.sh`，并将下方 `Stop` hook 条目合并进 `.claude/settings.local.json`（保留原有无关配置）：
 
 ```json
 {
@@ -35,9 +26,11 @@
 }
 ```
 
-- 宿主提供任务完成或 subagent 停止事件时 → 你 SHOULD 在对应事件上注册相同命令。
+- 在 Claude Code 中注册 `SubagentStop` 时 → 你 MAY 在 `SubagentStop` 上注册同一命令；`checkpoint.sh --gate` 仅在父会话 `Stop` 事件上认领会话属主，避免 subagent 退出抢占属主。
 
-## Antigravity
+## Antigravity（`.agents/hooks.json`）
+
+- 运行在 Antigravity 中时 → 你 MUST 将本技能目录下的 `checkpoint.sh` 复制到 `.agents/hooks/checkpoint.sh`，在不修改别的键的前提下将下方 `"continuous-work-mode"` 条目合并进 `.agents/hooks.json`，且 MUST NOT 为要求用户执行 `/goal` 而结束轮次：
 
 ```json
 {
@@ -49,21 +42,7 @@
 }
 ```
 
-- 运行在 Antigravity 中时 → 无论 `/goal` 是否启用，你 MUST 将 `checkpoint.sh` 复制到 `.agents/hooks/checkpoint.sh`，并在 `.agents/hooks.json` 中注册上方条目。
-- `.agents/hooks.json` 已存在时 → 你 MUST 合并 `"continuous-work-mode"` 键，且不修改其他键。
-- 运行在 Antigravity 中时 → 你 MUST NOT 为了让用户执行 `/goal` 而结束轮次。
+## 无轮次结束 Hook 的宿主与移除闸门
 
-## 没有 hook 机制的宿主
-
-- 不存在轮次结束 hook 时 → 你 MUST NOT 声称模式已由机制保障。
-
-## 移除闸门
-
-闸门移除 — 删除 hook 注册项、已安装的 `checkpoint.sh`，以及工作台中的 `.omnipowers/continuous-mode`、`.omnipowers/continuous-mode.owner` 和 `.omnipowers/continuous-gate.last`。
-
-模式结束 — 模式对应目标已交付，与单轮结束不同。
-
-- 模式结束时 → 你 MUST 在删除哨兵文件的同一步移除闸门。
-- 移除 hook 注册项后配置文件为空时 → 你 MUST 删除这个配置文件，以及你创建的空 hooks 目录。
-- 移除闸门时 → 你 MUST NOT 请求授权。
-- 安装闸门所对应的工作已结束时 → 闸门 MUST NOT 继续保留。
+- 宿主不提供轮次结束 hook 机制时 → 你 MUST NOT 声称模式已有机制保障，改为每次结束轮次前手动运行 `checkpoint.sh`。
+- 停用模式时 → 你 MUST 在同一步直接移除 hook 注册项、已安装的 `checkpoint.sh` 以及 `.omnipowers/continuous-mode`、`.omnipowers/continuous-mode.owner` 和 `.omnipowers/continuous-gate.last` 而不请求许可，配置文件为空时 MUST 删除配置文件与你创建的空 hooks 目录，且闸门 MUST NOT 在模式结束后继续残留。

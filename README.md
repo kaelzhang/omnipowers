@@ -16,6 +16,8 @@ A collection of skills that improve coding effectiveness for AI coding agents.
 | [brainstorming](skills/en/brainstorming/SKILL.md) | Before building — state the goal and its delivery criteria in one line, and settle with the user the goal, any technical approach with more than one viable option, a blocker, a serious risk, or a disagreement. Order, timing, and execution are the agent's, by best practice and for efficiency |
 | [writing-plans](skills/en/writing-plans/SKILL.md) | Multi-module specs or executing a written `plan.md` — lock exact paths, module contracts, and acceptance checks with zero placeholders; execute independent modules in parallel and verify at milestone end |
 | [keeping-work-in-flight](skills/en/keeping-work-in-flight/SKILL.md) | Every agent return and every round end — count what is running, dispatch one tracked call per idle scope before reading, and never leave work whose completion cannot wake you |
+| [continuous-work-mode](skills/en/continuous-work-mode/SKILL.md) | Explicitly started continuous work mode — install a stop-time command gate checking the queue and open acceptance items before round end, running unreferenced-symbol scans once acceptance items reach zero, and never pausing to ask whether to continue |
+| [managed-mode](skills/en/managed-mode/SKILL.md) | Explicitly started time-boxed managed mode — arm `continuous-work-mode`, decide every user-owned ruling through primary-source research instead of asking, defer irreversible outward actions, and replay all recorded rulings in one summary table on exit |
 | [using-git-worktrees](skills/en/using-git-worktrees/SKILL.md) | Parallel multi-agent writes, deep refactors, dirty checkouts, or requested isolation — detect existing isolation and set up a worktree without nested trees or redundant cold builds |
 | [finishing-a-development-branch](skills/en/finishing-a-development-branch/SKILL.md) | Completed branch or worktree ready to land — integrate into the target branch without asking (skipping duplicate test runs on fast-forward merges) and prune merged worktrees |
 | [writing-skills](skills/en/writing-skills/SKILL.md) | Creating or editing a skill — you MUST develop it test-first (watch an agent fail without it first); conforms to `AGENTS.md` |
@@ -23,10 +25,10 @@ A collection of skills that improve coding effectiveness for AI coding agents.
 | [domain-modeling](skills/en/domain-modeling/SKILL.md) | Building the project's language — a root `CONTEXT.md` glossary with banned synonyms, and ADRs gated by a three-part test; resolutions recorded the moment they land |
 | [designing-deep-modules](skills/en/designing-deep-modules/SKILL.md) | Designing a module or interface — depth as the target: the deletion test kills pass-throughs, the two-adapter rule kills speculative abstraction |
 | [prototyping](skills/en/prototyping/SKILL.md) | A design question only running code can answer — a throwaway artifact the user drives; the verdict is the user's observation, captured into the spec |
-| [researching](skills/en/researching/SKILL.md) | Answering a question by investigation — every claim traced to the primary source that owns it, delivered as a cited findings file |
+| [researching](skills/en/researching/SKILL.md) | Investigating authoritative facts or options — trace every claim to the primary source that owns it, cited inline in the reply for single-round lookups or delivered as a cited findings file |
 | [resolving-merge-conflicts](skills/en/resolving-merge-conflicts/SKILL.md) | An in-progress merge or rebase with conflicts — per-hunk intent archaeology; never invent behavior in a conflict hunk, never `--abort` to escape |
 | [writing-handoffs](skills/en/writing-handoffs/SKILL.md) | The user asks to hand off the session — compact it into an evidence-cited, pointer-not-copy document a zero-context agent can resume from |
-| [committing-work](skills/en/committing-work/SKILL.md) | Milestone commits — one coherent verified change staged and committed by explicit paths with zero tool attribution, keeping commits local unless pushing is requested or declared |
+| [committing-work](skills/en/committing-work/SKILL.md) | Milestone commits — stage and commit one coherent verified change by explicit paths with zero tool attribution, keeping commits local by default unless pushing is requested or declared |
 | [writing-documentation](skills/en/writing-documentation/SKILL.md) | Creating or restructuring durable documentation — one entrypoint per set that routes a reader by task to exact files, updated in the same change |
 | [optimizing-context](skills/en/optimizing-context/SKILL.md) | Explicitly asked to slim context, slim the knowledge base, or optimize input size — inventory real runtime load, eliminate tool-enforced bloat, preserve verbatim rulings, seed-test byte/reachability gates, and prove applicable rules still fire |
 | [refactoring-architecture](skills/en/refactoring-architecture/SKILL.md) | Explicitly asked for a deep architecture refactoring — require an architecture review report upfront, settle backward compatibility, plan module mappings and locked contracts, write all modules in parallel with zero compiles/tests and public-interface tests frozen, then converge in one centralized build and test pass |
@@ -101,8 +103,8 @@ one is filed under a **role**, and your project decides where that role lives:
 | `scratch` | debug harnesses, captured diffs, resume caches |
 | `standards` | your project's own review checklist / coding standards |
 
-Declare the mapping once, in the file your agents already read (`AGENTS.md` or
-`CLAUDE.md`). Every row is optional:
+Declare the mapping once, in the file your agents already read (`AGENTS.md`,
+`CLAUDE.md`, or `GEMINI.md`). Every row is optional:
 
 ```markdown
 ## Omnipowers
@@ -121,8 +123,10 @@ Declare the mapping once, in the file your agents already read (`AGENTS.md` or
 
 **Declare nothing and the skills still work.** They fall back to sensible
 defaults — durable documents to `docs/`, and in-flight or throwaway state to a
-`.omnipowers/` directory at your project root — and they confirm the location
-with you the first time they write each kind of file.
+`.omnipowers/` directory at your project root. Ephemeral workbench files under
+`.omnipowers/` write without asking, while durable repository roles
+(`design-docs`, `standards`) confirm their directory once on first write when no
+`## Omnipowers` section declares them.
 
 `.omnipowers/` is a **workbench, not an archive**: only in-flight and throwaway
 state goes there, and `finishing-a-development-branch` empties it when the work

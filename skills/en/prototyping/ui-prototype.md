@@ -1,58 +1,27 @@
 # UI Prototype
 
-> Normative keywords (MUST, MUST NOT, SHOULD, MAY, …) are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
+> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY, OPTIONAL — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
 
-## The Shape — a Variant Matrix
+## Variant Matrix
 
-Variant matrix — UI variations on one route, switchable in the browser through a `?variant=` query parameter and a floating switcher.
+Variant matrix — structurally distinct UI variations on one route (differing in layout, information hierarchy, and primary affordance rather than palette swaps, copy tweaks, or spacing changes), switchable live in the host UI.
 
-Structurally different variants — variants with different layout, different information hierarchy, and different primary affordance, excluding palette swaps, copy tweaks, and re-spaced card grids.
+- Building a variant matrix → you SHOULD build 3 variants.
+- Building a variant matrix → you MUST NOT exceed 5 variants, share a layout shell across variants, trigger real mutations, or introduce a new package manager, runtime, or styling library.
+- Authoring each variant → it MUST use the host project's existing component library and styling system, export a clearly named component (`VariantA`, `VariantB`, …), and redo under an explicit structural constraint when two drafts converge on the same structure.
+- Variants render leaf widgets already on the host page → they MAY reuse those existing small leaf components.
 
-- The question is about logic or state rather than looks → return to the SKILL, read @logic-prototype.md and apply it.
-- When building the variant matrix → you SHOULD build 3 variants.
-- When building the variant matrix → you MUST NOT exceed 5 variants.
-- For the variant matrix → variants MUST be structurally different.
-- When two drafts converge on the same structure → you MUST redo one under an explicit structural constraint.
-- For each variant → it MUST use the host project's existing component library and styling system.
-- For each variant → it MUST export a clearly named component (`VariantA`, `VariantB`, …).
+## Host-Page Embedding, Switcher & Production Gate
 
-## Embed in a Real Page
-
-- When embedding variants → you MUST embed them in a real, existing page by default, with its real header, sidebar, data, and density.
-- When no plausible host page exists → you MAY create a bare new route ONLY under that condition.
-- When creating a bare new route → you MUST record next to the written question why no host page exists.
-- For a bare new route → it MUST follow the project's existing routing conventions.
-- For a bare new route → it MUST be named as an obvious prototype, with the word `prototype` in the path.
-
-## Wiring Template
+- Embedding variants → you MUST embed them in an existing host page by default with real chrome, data shape, and density.
+- No plausible host page exists → you MAY create a bare route following project routing conventions with `prototype` in its path ONLY under this condition, recording next to the design question why no host page applies.
+- The host UI framework has no existing variant or preview switcher → you SHOULD wire switching to a `?variant=` router query parameter and a high-contrast floating bottom-center pill switcher:
 
 ```
-// pseudo-code — adapt to the host framework's router and params API
 variant = searchParams.get("variant") ?? "A"
-render:
-    variant == "A" -> <VariantA {...data} />
-    variant == "B" -> <VariantB {...data} />
-    variant == "C" -> <VariantC {...data} />
-    <PrototypeSwitcher variants={["A", "B", "C"]} current={variant} />
+renderVariant(variant, data)   // VariantA | VariantB | VariantC
+renderPrototypeSwitcher(["A", "B", "C"], variant)
 ```
 
-## Wiring Rules
-
-- For variants → they MAY share small leaf components the page already has.
-- For variants → they MUST NOT share a layout shell.
-- For variants → they MUST NOT trigger real mutations.
-
-## The Floating Switcher
-
-Floating switcher — a fixed pill at the bottom-center of the viewport, visually distinct from the page through high contrast and shadow.
-
-- When switching variants → switching MUST update the `?variant=` parameter through the framework's router.
-- While an input, textarea, or contenteditable element is focused → the switcher MUST NOT intercept left/right arrow keys.
-
-## Production Gate
-
-For production builds → the variants and switcher MUST be unreachable, gated behind a build-time development check using the host framework's equivalent of "not a production build".
-
-## Hand-Over
-
-For code written under prototype constraints → it MUST NOT be promoted to production as-is.
+- Keyboard shortcuts switch variants → the switcher MUST NOT intercept keys while an input, textarea, or contenteditable element is focused.
+- Guarding builds and handover → prototype variants and switchers MUST be unreachable in production builds via a build-time non-production check and MUST NOT be promoted to production code as-is.

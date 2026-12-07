@@ -1,6 +1,6 @@
 ---
 name: verification-before-completion
-description: Use before claiming work is complete, fixed, passing, or ready, before committing or merging, or when asked to verify ("实测", "验证") — you MUST run the proving check on the current tree and inspect its exit code and summary before any success claim
+description: Use before claiming work is complete, fixed, passing, or ready, before committing or merging, or when asked to verify ("verify", "run verification") — you MUST run the proving check on the current tree and inspect its exit code and summary before any success claim
 ---
 
 # Verification Before Completion
@@ -35,7 +35,7 @@ Standing evidence — a check that passed on the exact current Git tree or worki
 
 ## Required Proof by Claim
 
-| Claim | Proof REQUIRED | Insufficient |
+| Claim | Required proof | Insufficient |
 |---|---|---|
 | Tests pass | Current-tree run with `exit: 0` and 0 failures | Prior tree, "should pass" |
 | Build / types / lint clean | Tool output with `exit: 0` and 0 errors | Partial check, inference |

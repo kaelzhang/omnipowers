@@ -1,6 +1,6 @@
 # Concluding a Merge, Rebase, Cherry-Pick, or Revert
 
-> Normative keywords — MUST, MUST NOT, MAY — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
+> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY, OPTIONAL — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
 
 - Git itself refuses a pathspec for the concluding commit of an in-progress merge, rebase, cherry-pick, or revert (`fatal: cannot do a partial commit during a merge`) → you MAY omit the pathspec ONLY under that condition.
 

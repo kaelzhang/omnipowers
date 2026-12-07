@@ -1,6 +1,6 @@
 ---
 name: continuous-work-mode
-description: Use when the user explicitly starts or ends continuous work mode — "进入连续工作模式", "退出连续工作模式", or 连续工作模式 with any verb, "continuous work mode", "keep going until everything is done, stop asking me" — you MUST install the stop-time gate and stop ending rounds to ask whether to continue
+description: Use only when the user explicitly starts or ends continuous work mode — "enter continuous work mode", "exit continuous work mode", "continuous work mode", "keep going until everything is done, stop asking me" — you MUST install the stop-time gate, stop ending rounds to ask whether to continue, and this skill MUST NOT fire without an explicit request
 ---
 
 # Continuous Work Mode
@@ -13,99 +13,50 @@ description: Use when the user explicitly starts or ends continuous work mode �
 THE QUEUE IS CHECKED BY A COMMAND, NOT BY MEMORY — REPORTING IS THE LAST STEP, NEVER THE DELIVERABLE
 ```
 
-## When to Use
+## Activation & Scope
 
-- The user starts the mode in this session, or `managed-mode` arms it → you MUST arm it before the next unit of work.
-- The user ends it, or the goal it was armed for is delivered → you MUST disarm it.
-- Neither the user nor `managed-mode` has started it → you MUST NOT arm it.
-- Neither the user nor `managed-mode` has started it → you MUST NOT install the gate.
-- Neither the user nor `managed-mode` has started it → you MUST NOT ask whether to.
+- The user explicitly starts continuous work mode in this session, or `managed-mode` arms it → you MUST arm it before the next unit of work, without asking consent to install the gate, and MUST NOT end the round on the arming confirmation.
+- Neither the user nor `managed-mode` has started it → you MUST NOT arm it, install the gate, or ask whether to.
 
-## Arming the Mode
+## Arming & Sentinel
 
-The gate is absent → read `@installing-the-gate.md` and install it.
+- The stop-time gate is absent → read `@installing-the-gate.md` and apply it.
 
-- Arming the mode → you MUST NOT ask consent for gate installation.
+Sentinel — `<project-root>/.omnipowers/continuous-mode`, whose presence arms the mode and whose absence disarms it, followed by at least one observable `- [ ]` acceptance item:
 
-Sentinel — `<project-root>/.omnipowers/continuous-mode`, whose presence arms the mode and whose absence disarms it, with this template:
-
-```
+```text
 goal=<one line: what this mode delivers>
-base=<the commit the mode starts from>
+base=<commit SHA the mode starts from>
+require_push=1                               # optional: set only when user or host vcs requires pushing
+deadline=<YYYY-MM-DDTHH:MMZ>                 # optional: ISO-8601 UTC deadline
 defects=<path to a checklist file>           # optional, repeatable
 repo=<path to another repo to watch>         # optional, repeatable
+- [ ] <observable product outcome 1>
 ```
 
-Acceptance list — one `- [ ]` item per line below the sentinel fields, with at least one item; delivery means every item checked, and non-delivery means any item unchecked.
+- `.omnipowers/` is not git-ignored → you MUST add `.omnipowers/` to `<git-common-dir>/info/exclude` (via `git rev-parse --git-common-dir`) before writing the sentinel, and MUST NOT modify tracked `.gitignore`.
+- Writing the acceptance list → you MUST derive observable product outcomes in one pass from what the user already stated, MUST NOT research, design, or add scope while arming, and MUST check each item off as it lands.
 
-- An item is written in the acceptance list → it MUST be observable in the product, never a step you remember taking.
-- Arming the mode → you MUST write the acceptance list in one pass from what the user already stated.
-- Arming the mode → you MUST NOT research or design to produce the acceptance list.
-- Arming the mode → you MUST NOT add scope to the acceptance list.
-- An acceptance item lands → you MUST check it off.
-- `.omnipowers/` is not git-ignored → you MUST add it to `.gitignore` before writing the sentinel.
-- The arming confirmation is sent → you MUST NOT end the round on the confirmation.
+## Goal Discipline & Checkpoint Order
 
-## The Goal
+- The mode is armed → you MUST NOT ask whether to continue, keep, pause, or end the mode; when the user changes the goal (or accepts a new goal you proposed under `confirming-with-the-user`), you MUST rewrite `goal=` and the acceptance list, and MUST NOT mutate the sentinel on an unanswered proposal or end a round solely to propose new scope while open items remain unblocked.
+- At a task return or before ending a round → read or run `@checkpoint.sh` from this skill's directory (or the installed gate path).
+- Before reading returned reports in depth or writing your reply → you MUST run the checkpoint command first, then run the Dispatch Block of `keeping-work-in-flight` against open acceptance items and checkpoint findings while counting still-running work yourself.
 
-Goal — the sentinel's `goal=` line together with its acceptance list.
+## Permitted Round Ends & Disarming
 
-- The mode is armed → you MUST NOT ask the user whether to continue, keep, pause, or end the mode.
-- The user changes the goal while the mode is armed → you MUST rewrite the `goal=` line and the acceptance list to the new goal and keep the mode armed.
-- You judge that work outside the goal belongs in it → you MAY propose to the user, under `confirming-with-the-user`, setting it as the new goal.
-- A proposed goal has no answer from the user → you MUST NOT change the sentinel.
-- The user accepts a proposed goal → you MUST rewrite the `goal=` line and the acceptance list to it and keep the mode armed.
-- An acceptance item is open and its work is unblocked → you MUST NOT end a round only to propose a new goal.
+Permitted round end — delivery of the goal with all acceptance items checked (disarming in that same round and reporting any remaining non-goal checkpoint items as follow-up); a decision `confirming-with-the-user` assigns to the user; expiry of `deadline=`; or the user's explicit stop.
 
-## The Order
+- The mode is armed → you MUST NOT end a round outside the permitted round ends, on a progress summary or intermediate task completion, or to ask any question `confirming-with-the-user` forbids asking.
+- A checkpoint finding cannot be cleared and the gate lets the round through → you MUST name that finding explicitly in your report rather than leaving it silent.
+- All acceptance items are checked, `deadline=` expires, the user ends the mode, `managed-mode` exits, or the conversation shifts to an unrelated task → you MUST disarm in that same round (removing the sentinel, `.omnipowers/continuous-mode.owner`, `.omnipowers/continuous-gate.last`, the hook registration, and the installed gate script), MUST NOT promote non-goal checkpoint findings into the acceptance list without user approval, and MUST NOT ask whether to keep the mode on.
 
-Checkpoint (step 1) — at a task return or before a round ends, running `@checkpoint.sh`, or the command the gate reports.
+## Red Flags — STOP
 
-Dispatch (step 2) — running the Dispatch Block of the `keeping-work-in-flight` skill against the checkpoint's findings and open acceptance items, including its check that the next serial stretch is not splittable.
-
-- Steps 1 and 2 have not run → you MUST NOT read a returned report.
-- Steps 1 and 2 have not run → you MUST NOT write any part of a reply.
-- Step 2 runs → you MUST count what is still running yourself.
-
-## Ending a Round
-
-Permitted round end — delivery of the goal with an empty checkpoint; a decision `confirming-with-the-user` assigns to the user; or the user's stop.
-
-- The mode is armed → you MUST NOT end a round for any reason outside the permitted round ends.
-- The mode is armed → you MUST NOT end a round to ask anything `confirming-with-the-user` lists under What You MUST NOT Ask.
-- The mode is armed → you MUST NOT end a round on a progress summary, a completed task, or a delivered report.
-- You are writing "I have finished X, next I could do Y, would you like me to continue?" and Y is unblocked and needs no ruling → you MUST do Y instead of sending that sentence.
-- You cannot clear a finding → you MUST name it in the report.
-- You cannot clear a finding and the gate let the round through → you MUST NOT leave it silent.
-
-## Disarming
-
-Disarming — removing the sentinel, its adjacent owner file, the gate's marker, the gate's registration, and its installed script.
-
-- The goal the mode was armed for is delivered → you MUST disarm.
-- The user ends the mode → you MUST disarm.
-- `managed-mode` exits → you MUST disarm.
-- The work turns into an unrelated task → you MUST disarm.
-- The work turns into an unrelated task → you MUST NOT carry an armed mode into it.
-- Every acceptance item is checked → you MUST disarm in that same round, even when the checkpoint still lists findings.
-- A checkpoint finding exists and the user has not accepted it as the goal → you MUST NOT promote it into the acceptance list or re-arm for it.
-- The mode is disarmed on delivery → you MUST NOT ask whether to keep the mode on.
-- The mode is being disarmed → removal MUST be decided while you are still running.
-
-## Red Flags — STOP if you catch yourself thinking
-
-| Thought | What to do instead |
+| Thought | Command |
 | --- | --- |
-| "I finished this round, I'll report and see what they say." | Run the checkpoint, dispatch, then report. |
-| "I'll check the queue when I write the summary." | Run the command first. |
-| "Asking whether to continue is the cautious thing to do." | Dispatch the unblocked work. |
-| "Should I keep continuous work mode on?" | Never ask; work toward the goal, or disarm on delivery. |
-| "The gate let me through, so the queue must be clear." | Read what it printed. |
-| "The user is not watching, I'll pause here." | End the round only on delivery, a ruling, or the user's stop. |
-| "I'll arm the mode, it will help." | Arm it only when the user starts it. |
-| "The gate is complaining about a mode I never started." | Ask the user, then delete the sentinel and its owner file. |
-| "The goal is delivered, I'll leave the mode on in case." | Disarm it. |
-| "The gate is harmless when disarmed, I'll leave it installed." | Remove it with the sentinel. |
-| "The checkpoint still lists things, so the mode is not done." | Report the rest as follow-up and disarm. |
-| "While I am in this mode I may as well fix these too." | Propose it as the new goal; change the goal only on the user's yes. |
-| "Should I install the hook?" | Install it and say which file you changed. |
+| "I finished this step; I'll report progress and ask whether to continue." | Run `@checkpoint.sh`, dispatch unblocked work, and keep going. |
+| "`.omnipowers/` isn't ignored, so I'll add it to `.gitignore`." | Add `.omnipowers/` to `<git-common-dir>/info/exclude`; leave tracked `.gitignore` untouched. |
+| "All `- [x]` items are done, but the checkpoint lists extra follow-up warnings." | Disarm in this round and report the non-goal items as follow-up. |
+| "The gate is harmless when disarmed, so I'll leave the hook installed." | Remove the hook registration and installed script alongside the sentinel. |
+| "Should I install the hook or keep continuous work mode active?" | Never ask; install on arming (naming the file changed) and disarm on delivery. |

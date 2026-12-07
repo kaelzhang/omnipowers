@@ -1,6 +1,6 @@
 ---
 name: designing-deep-modules
-description: Use when designing or reshaping modules, interfaces, layers, or wrappers ("解耦", "分层") — you MUST build deep modules with small complete interfaces, zero pass-throughs, and no single-implementation abstractions
+description: Use when designing or reshaping modules, interfaces, layers, or wrappers ("decouple", "layering", "extract interface") — you MUST build deep modules with small complete interfaces, zero pass-throughs, and no single-implementation abstractions
 ---
 
 # Designing Deep Modules
@@ -9,70 +9,33 @@ description: Use when designing or reshaping modules, interfaces, layers, or wra
 
 ## Vocabulary
 
-When discussing or documenting a design → you MUST use these terms with these meanings:
+- **Module** — any unit with an interface and an implementation (function, class, package, or service).
+- **Interface** — everything a caller knows to use the module correctly, including unstated invariants, ordering, configuration, error modes, and performance guarantees beyond type signatures.
+- **Depth** — behavior a caller exercises per unit of interface learned; a **deep module** hides substantial behavior behind a small interface, whereas a **shallow module** has an interface nearly as complex as its implementation.
+- **Seam** — a module boundary where implementation varies without editing callers.
+- **Justified abstraction** — an abstraction with at least two implementations serving a present need: a second production variant, or a test adapter for an external dependency that cannot run in tests.
 
-- **Module** — anything with an interface and an implementation: a function, class, package, or service.
-- **Interface** — everything a caller must know to use the module correctly, including requirements unstated by the module, not just the type signature.
-- **Depth** — the behavior a caller can exercise per unit of interface learned.
-- **Deep module** — a module with a small interface and a large amount of behavior behind it.
-- **Shallow module** — a module with an interface nearly as complex as its implementation.
-- **Seam** — the place where a module's interface lives and where an implementation can vary without editing callers.
+## Core Design Rules
 
-## The Deletion Test
+- Before accepting any new or reshaped module → you MUST run the **deletion test** (imagining the module deleted and re-reading its callers) and MUST be able to state in one sentence what callers gain from the module existing.
+- Deleting the module leaves callers with the same pieces or delegating to identically shaped methods one level down → you MUST deepen the module by moving real behavior inside, or delete and inline it.
+- Introducing an interface, trait, port, or wrapper layer → you MUST NOT create an abstraction with only one justified implementation or a pass-through layer added merely to keep layers separate.
+- Designing any module → you MUST enumerate its complete interface contract: invariants, error modes and post-failure state, call-ordering constraints, required configuration, and caller-relied performance guarantees.
+- Enumerating the contract reveals a sprawling interface over a thin implementation, or requires callers to read module source → you MUST redesign the module rather than documenting around the leak.
 
-Before accepting any module — new or reshaped → you MUST run the deletion test: imagine deleting the module and re-reading its callers.
+## Testability by Construction & Deepening
 
-- Deleting the module leaves callers with the same pieces or calling one level down → you MUST deepen it (move real behavior inside) or remove it (inline it).
-
-## The Two-Adapter Rule
-
-- **Justified abstraction** — an abstraction with at least two implementations serving a real need today: a second production variant, or a genuine test adapter for a dependency that cannot run in tests.
-- When introducing an interface, port, or abstraction layer → you MUST NOT give it only one justified implementation.
-
-## The Interface Is Everything a Caller Must Know
-
-For every module you design → you MUST enumerate the full interface:
-
-- **Invariants** — what the module guarantees, and what it requires callers to uphold.
-- **Error modes** — what can fail, how failure is reported, what state remains after failure.
-- **Ordering constraints** — what must be called before what; what may not be called twice.
-- **Required configuration** — setup, environment, and wiring a caller must provide.
-- **Performance expectations** — complexity, blocking behavior, caching, allocation patterns a caller may rely on.
-
-The enumeration reveals a sprawling contract over a thin implementation → you MUST redesign the module, not document your way around it.
-
-## Testability by Construction
-
-- When designing a module → you MUST be able to test its behavior through its interface alone.
-- Testing the module would require reaching past the interface into internals → you MUST reshape the module rather than pry it open for tests.
-- When testing a module → tests MUST assert observable outcomes through the interface, not internal state.
-- When composing a deep implementation → you MAY use smaller private parts with their own internal seams.
-- Tests find internal seams convenient → those seams MUST NOT be promoted into the interface on that basis.
-- When designing a module → you SHOULD accept dependencies rather than construct them internally.
-- When designing a module → you SHOULD return results rather than mutate shared state.
-
-## Deepening Existing Shallow Modules
-
-When restructuring code that already exists — merging a cluster of thin wrappers into one deep module, deciding how the deepened module's dependencies (databases, owned remote services, third-party APIs) are handled, or migrating the old tests — read `@deepening.md` and apply it.
+- Designing and testing a module → behavior MUST be testable through its interface alone by asserting observable outcomes; when testing requires reaching into internals, you MUST reshape the module rather than exposing internal state.
+- Structuring a deep implementation → you MAY use private internal seams.
+- Private internal seams make tests convenient → you MUST NOT promote them into the public interface on that basis.
+- Designing module inputs and outputs → you SHOULD accept dependencies rather than constructing them internally, and SHOULD return results rather than mutating shared state.
+- Restructuring existing shallow wrappers into a deep module, classifying its dependencies, or migrating its old tests → read `@deepening.md` and apply it.
 
 ## Red Flags — STOP
 
-Any of these is true → you MUST rework the design:
-
-- A module whose methods mostly delegate to identically-shaped methods one level down.
-- An interface with roughly as many operations as the implementation has functions.
-- An interface, trait, or port with exactly one implementation and no concrete second in sight.
-- A wrapper added "to keep the layers clean" that contributes no behavior.
-- Tests that import a module's internals instead of its interface.
-- A caller that must read the module's source to use it correctly — unstated invariants, ordering, or error modes.
-- You cannot state in one sentence what a caller gains from the module existing.
-
-## Checklist
-
-Before calling a module design done → you MUST be able to check every box:
-
-- [ ] Deletion test run; no pass-through modules remain
-- [ ] Every abstraction has at least two justified implementations
-- [ ] Full interface enumerated: invariants, error modes, ordering, configuration, performance
-- [ ] Behavior is testable through the interface alone
-- [ ] One sentence states what a caller gains from each module
+| Design signal | Command |
+| --- | --- |
+| Methods mostly forward arguments to identically shaped methods one level down | Inline the wrapper or pull real policy and state inside. |
+| Interface or port has one implementation and no concrete second today | Delete the abstraction and depend on the concrete module. |
+| Tests import private helpers or assert internal fields | Reshape the interface and rewrite tests against observable outcomes. |
+| Callers need source inspection to learn ordering, setup, or failure state | Make the contract explicit or simplify the boundary so the constraint disappears. |

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Run the English and Chinese style gates independently.
+set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 echo "== style gates =="
 fail=0

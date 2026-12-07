@@ -12,11 +12,18 @@ only=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --integration) OMNIPOWERS_INTEGRATION=1 ;;
-    --test) only="${2:-}"; shift ;;
+    --test)
+      [ $# -ge 2 ] && [ -n "${2:-}" ] || { echo "missing value for --test" >&2; exit 2; }
+      only="$2"; shift ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
   shift
 done
+
+if [ "$OMNIPOWERS_INTEGRATION" = 1 ] && ! command -v claude >/dev/null 2>&1; then
+  echo "[skip] --integration requested, but 'claude' CLI is not on PATH; running content tests only" >&2
+  OMNIPOWERS_INTEGRATION=0
+fi
 
 fail=0; ran=0
 for t in "$DIR"/test-*.sh; do

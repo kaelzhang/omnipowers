@@ -2,7 +2,7 @@
 
 # omnipowers
 
-一套提升 AI 编码代理编程效率的技能集。
+一套提升 AI 编码 agent 编程效率的技能集。
 
 ## 技能
 
@@ -13,20 +13,22 @@
 | [honoring-user-requirements](skills/zh-CN/honoring-user-requirements/SKILL.md) | 长期项目规则或多约束任务要求——逐字保留用户原话（单轮直接任务免建工作台账），在声明完成前统一用证据核验 |
 | [verification-before-completion](skills/zh-CN/verification-before-completion/SKILL.md) | 准备声明工作已完成、问题已修复或检查已通过时——在当前代码树运行证明命令、保留真实退出码，并仅读取精简摘要而非整篇全绿日志 |
 | [code-auditing](skills/zh-CN/code-auditing/SKILL.md) | 完整里程碑即将合并/PR/发布或用户明确要求审计时——在 `merge-base..HEAD` 上执行一次只读独立评审，只报告带 `file:line` 证据的可行动发现项 |
-| [brainstorming](skills/zh-CN/brainstorming/SKILL.md) | 开始构建前——用一行写明目标和交付标准，并与用户确定目标、有多个可行选项的技术方案、阻塞项、严重风险或分歧。先后顺序、时间和执行方式由代理按最佳实践、以最高效率决定 |
+| [brainstorming](skills/zh-CN/brainstorming/SKILL.md) | 开始构建前——用一行写明目标和交付标准，并与用户确定目标、有多个可行选项的技术方案、阻塞项、严重风险或分歧。先后顺序、时间和执行方式由 agent 按最佳实践、以最高效率决定 |
 | [writing-plans](skills/zh-CN/writing-plans/SKILL.md) | 跨模块规格拆解或执行书面 `plan.md` 时——零占位符锁定精确路径、模块契约与验收项；独立模块并行执行，在里程碑收尾集中验证 |
-| [keeping-work-in-flight](skills/zh-CN/keeping-work-in-flight/SKILL.md) | 每次代理返回和每轮结束时——统计运行中的工作，阅读前为每个空闲范围派发一次受追踪的调用，不留下完成后无法唤醒你的工作 |
-| [using-git-worktrees](skills/zh-CN/using-git-worktrees/SKILL.md) | 多代理并行写入、深度重构、检出目录有他人未提交改动或显式请求隔离时——先检测现有隔离，不建嵌套 worktree，跳过多余全量冷编译 |
+| [keeping-work-in-flight](skills/zh-CN/keeping-work-in-flight/SKILL.md) | 每次 agent 返回和每轮结束时——统计运行中的工作，阅读前为每个空闲范围派发一次受追踪的调用，不留下完成后无法唤醒你的工作 |
+| [continuous-work-mode](skills/zh-CN/continuous-work-mode/SKILL.md) | 用户明确开启连续工作模式时——安装轮次结束前命令闸门检查队列与未完验收项，验收项清零后执行未引用符号扫描，不再为询问是否继续而结束轮次 |
+| [managed-mode](skills/zh-CN/managed-mode/SKILL.md) | 用户明确开启限时托管模式时——联动开启 `continuous-work-mode`，通过一手来源调研自主作出每项裁定而不提问，推迟不可逆外部动作，并在退出时以单张汇总表一次性回放全部裁定记录 |
+| [using-git-worktrees](skills/zh-CN/using-git-worktrees/SKILL.md) | 多 agent 并行写入、深度重构、检出目录有他人未提交改动或显式请求隔离时——先检测现有隔离，不建嵌套 worktree，跳过多余全量冷编译 |
 | [finishing-a-development-branch](skills/zh-CN/finishing-a-development-branch/SKILL.md) | 分支或 worktree 已完成验证准备落地时——不问用户地合入目标分支（快进合并免跑第二遍全量测试），并清理已合并的 worktree |
-| [writing-skills](skills/zh-CN/writing-skills/SKILL.md) | 创建或编辑技能时——你 MUST 先写测试，在没有技能时观察代理失败，再开发技能；遵循 `AGENTS.md` |
+| [writing-skills](skills/zh-CN/writing-skills/SKILL.md) | 创建或编辑技能时——你 MUST 先写测试，在没有技能时观察 agent 失败，再开发技能；遵循 `AGENTS.md` |
 | [confirming-with-the-user](skills/zh-CN/confirming-with-the-user/SKILL.md) | 遇到由用户决定的事项时，如目标、技术方案、评审发现项、取舍——负责界定哪些事由用户决定、哪些问题绝不提问；用直白的选项说明影响并给出推荐，互不依赖的决策可同轮分组呈现 |
 | [domain-modeling](skills/zh-CN/domain-modeling/SKILL.md) | 建立项目术语时——根目录的 `CONTEXT.md` 术语表列出弃用的同义词，ADR 通过三项检验后建立；决定一经确定立即记录 |
 | [designing-deep-modules](skills/zh-CN/designing-deep-modules/SKILL.md) | 设计模块或接口时——以深度为目标：用删除测试去掉透传层，用双适配器规则去掉推测性的抽象 |
 | [prototyping](skills/zh-CN/prototyping/SKILL.md) | 设计问题只有运行代码才能回答时——制作由用户操作的临时产物；结论来自用户的观察，并写回规格 |
-| [researching](skills/zh-CN/researching/SKILL.md) | 通过调查回答问题时——每项声明都追溯到负责该事实的一手来源，以带引用的发现文件交付 |
+| [researching](skills/zh-CN/researching/SKILL.md) | 调查权威事实或对比技术选项时——每项声明都追溯到对它负责的一手来源，单轮查询直接在回复内附行内引用，多来源或支撑决策的调查以带引用的发现文件交付 |
 | [resolving-merge-conflicts](skills/zh-CN/resolving-merge-conflicts/SKILL.md) | 正在合并或 rebase 且存在冲突时——逐个 hunk 追溯意图；不在冲突 hunk 中发明行为，不用 `--abort` 逃避 |
-| [writing-handoffs](skills/zh-CN/writing-handoffs/SKILL.md) | 用户要求交接会话时——压缩成一份引用证据、提供指针而非复制内容的文档，让没有上下文的代理能接手 |
-| [committing-work](skills/zh-CN/committing-work/SKILL.md) | 里程碑提交——按显式路径暂存与提交一项完整且经验证的逻辑变更、零工具署名，除非用户要求或宿主声明否则提交保留在本地 |
+| [writing-handoffs](skills/zh-CN/writing-handoffs/SKILL.md) | 用户要求交接会话时——压缩成一份引用证据、提供指针而非复制内容的文档，让没有上下文的 agent 能接手 |
+| [committing-work](skills/zh-CN/committing-work/SKILL.md) | 里程碑提交——按显式路径暂存并提交一项完整且经验证的变更、零工具署名，默认将提交保留在本地（除非用户要求或宿主声明推送） |
 | [writing-documentation](skills/zh-CN/writing-documentation/SKILL.md) | 创建或重组长期维护的文档时——每组文档只有一个入口，按读者任务指向确切文件，并随变更同步更新 |
 | [optimizing-context](skills/zh-CN/optimizing-context/SKILL.md) | 用户明确要求精简上下文、精简知识库或优化输入大小时——盘点真实运行时加载，剔除工具已强制的冗余，无损保留裁定原文，植错验证字节预算与可达闸门，并证明适用规则仍能触发 |
 | [refactoring-architecture](skills/zh-CN/refactoring-architecture/SKILL.md) | 用户明确要求深度架构重构时——先核验书面深度架构评审报告并确定向前兼容策略，制定模块映射表与锁定契约，在冻结公共接口测试的前提下按模块窄上下文并行写完全部代码（期间零编译零测试），最后集中一次编译与测试收敛 |
@@ -35,7 +37,7 @@
 
 ### 快速安装（无需克隆）
 
-使用 [skills.sh](https://skills.sh) 安装器直接从 GitHub 安装；它会自动发现仓库中的所有技能，并安装到你选择的代理中（Claude Code、Codex、Antigravity、Gemini CLI、Cursor 等）：
+使用 [skills.sh](https://skills.sh) 安装器直接从 GitHub 安装；它会自动发现仓库中的所有技能，并安装到你选择的 agent 中（Claude Code、Codex、Antigravity、Gemini CLI、Cursor 等）：
 
 ```bash
 npx skills add https://github.com/kaelzhang/omnipowers/tree/main/skills/zh-CN
@@ -47,7 +49,7 @@ URL 决定语言：`skills/zh-CN` 安装简体中文技能，`skills/en` 安装�
 
 ```bash
 npx skills add https://github.com/kaelzhang/omnipowers/tree/main/skills/zh-CN -g                                        # 用户级安装
-npx skills add https://github.com/kaelzhang/omnipowers/tree/main/skills/zh-CN -a claude-code -a codex -a antigravity    # 选择代理
+npx skills add https://github.com/kaelzhang/omnipowers/tree/main/skills/zh-CN -a claude-code -a codex -a antigravity    # 选择 agent
 npx skills add https://github.com/kaelzhang/omnipowers/tree/main/skills/zh-CN --skill brainstorming                     # 选择技能
 npx skills update                                            # 后续更新
 ```
@@ -94,7 +96,7 @@ make uninstall TARGETS="codex agy" # 仅移除指定宿主的符号链接
 | `scratch` | 调试 harness、捕获的差异、恢复缓存 |
 | `standards` | 项目自己的评审清单 / 编码标准 |
 
-在代理已经读取的文件（`AGENTS.md` 或 `CLAUDE.md`）中声明一次映射。
+在 agent 已经读取的文件（`AGENTS.md`、`CLAUDE.md` 或 `GEMINI.md`）中声明一次映射。
 每一行都可选：
 
 ```markdown
@@ -113,7 +115,7 @@ make uninstall TARGETS="codex agy" # 仅移除指定宿主的符号链接
 ```
 
 **没有声明，技能仍能工作。**
-它们会采用合理的默认位置：长期保留的文档放在 `docs/`，进行中的工作状态和临时文件放在项目根目录的 `.omnipowers/` 中；首次写入每类文件前，会与你确认位置。
+它们会回退到合理的默认位置：长期保留的文档放在 `docs/`，进行中的工作状态和临时文件放在项目根目录的 `.omnipowers/` 中。`.omnipowers/` 下的过程与临时工作台文件直接写入而不询问；持久入库角色（`design-docs`、`standards`）在未通过 `## Omnipowers` 章节声明路径时，会在首次写入时向你确认一次目录。
 
 `.omnipowers/` 是**工作台，不是档案库**：只存放进行中的工作状态和临时内容；工作落地时，`finishing-a-development-branch` 会清空它，把长期保留的内容迁入设计文档，并删除其余内容。
 如果不想让这个目录进入版本控制，把它加入 gitignore。
@@ -139,7 +141,7 @@ make optimize-list                         # 查看技能及 eval/config/暂存�
 它会为每个技能回放任务、提出有界的修改，用留出集检验，再把提议**暂存**到 `.skillopt-sleep/`（已加入 gitignore）。
 运行 `optimize-adopt` 前，它不会编辑技能。
 后端为**必填项**（`claude` 或 `codex`，两者都会调用真实模型）。
-任务来自可选的 `<eval-root>/<skill>/tasks.json`（设置 `OMNIPOWERS_EVAL_ROOT`）；没有评估集时，SkillOpt 会从代理会话记录中自动发现任务。
+任务来自可选的 `<eval-root>/<skill>/tasks.json`（设置 `OMNIPOWERS_EVAL_ROOT`）；没有评估集时，SkillOpt 会从 agent 会话记录中自动发现任务。
 可选的 `<eval-root>/<skill>/config.json` 设置每个技能的参数（模型、闸门、编辑预算）。
 
 ## 致谢

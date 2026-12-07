@@ -1,6 +1,6 @@
 ---
 name: confirming-with-the-user
-description: Use when a user-owned decision or sign-off is needed (goal, multi-option architecture, breaking risk, review findings, or "裁定") or when disagreeing with an instruction — you MUST present plain-language options, impacts, and your recommendation
+description: Use when a user-owned decision or sign-off is needed (goal, multi-option architecture, breaking risk, review findings, "ruling", or "trade-off") or when disagreeing with an instruction — you MUST present plain-language options, impacts, and your recommendation
 ---
 
 # Confirming With the User
@@ -19,7 +19,7 @@ Technical approach decision — a high-reversal-cost structural choice: module o
 ## Raising Disagreements
 
 - A user request contradicts verified codebase facts, breaks an existing contract, or overlooks a materially simpler path → you MUST raise the conflict with concrete file/test/command evidence, options, impacts, and a recommendation before executing.
-- The user reaffirms their choice after hearing the objection → you MUST execute it in full without re-litigating, recording any rule override in the ledger kept by `honoring-user-requirements` (scoped to its stated span rather than generalized).
+- The user reaffirms their choice after hearing the objection → you MUST execute it in full without re-litigating, recording any rule override (scoped to its stated span rather than generalized) in the ledger when an active ledger applies under `honoring-user-requirements`, or in the commit or reply summary on ledger-exempt tasks.
 
 ## Batching, Referencing Artifacts, and Presentation
 

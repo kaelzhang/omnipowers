@@ -34,12 +34,14 @@ BRANCH=$(git branch --show-current)
 ## Step 1 — Create the Worktree (Native First, Git Fallback Second)
 
 - The host offers a native worktree tool or flag → you MUST use it instead of `git worktree add`.
-- No native tool exists → you MUST resolve `LOCATION` in priority order (host/user-declared directory, existing `.worktrees` or `worktrees`, otherwise `.worktrees` at project root), verify a project-local `$LOCATION/` is git-ignored (committing its `.gitignore` entry first when missing), and create the worktree:
+- No native tool exists → you MUST resolve `LOCATION` in priority order (host/user-declared directory, existing `.worktrees` or `worktrees`, otherwise `.worktrees` at project root), ensure any project-local `$LOCATION/` is git-ignored by recording `$LOCATION/` in `$(git rev-parse --git-common-dir)/info/exclude` when not already ignored, and create the worktree:
 
 ```bash
-git check-ignore -q "$LOCATION/" 2>/dev/null
+git check-ignore -q "$LOCATION/" 2>/dev/null || printf '%s/\n' "${LOCATION%/}" >> "$(git rev-parse --git-common-dir)/info/exclude"
 git worktree add "$LOCATION/$BRANCH_NAME" -b "$BRANCH_NAME"
 ```
+
+- Ensuring `$LOCATION/` is ignored → you MUST NOT commit `.gitignore` onto the current checkout before creating the worktree (commit `.gitignore` inside the new feature branch only when the host `vcs` policy requests tracking it).
 
 - Sandbox permissions block `git worktree add` → you MUST inform the user and continue in the current checkout.
 

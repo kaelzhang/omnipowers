@@ -1,6 +1,6 @@
 ---
 name: finishing-a-development-branch
-description: Use when a feature branch or worktree is verified and ready to land ("回主干", "合并到主干", "合入集成分支") — you MUST integrate into the target branch (or open a PR under a declared PR workflow) and remove merged worktrees without asking
+description: Use when a feature branch or worktree is verified and ready to land ("merge into main", "land branch", "finish branch") — you MUST integrate into the target branch (or open a PR under a declared PR workflow) and remove merged worktrees without asking
 ---
 
 # Finishing a Development Branch
@@ -33,7 +33,7 @@ Finishing a branch or worktree → you MUST run these steps in order:
 4. **Skip duplicate full-suite runs on identical trees:**
    - The merged target `git rev-parse HEAD^{tree}` equals the verified `<feature-branch>^{tree}` (fast-forward merge) → standing evidence holds, and you MUST NOT re-run the completeness gate.
    - The merge created a new combined tree → you MUST run the completeness gate on the merged tree before removing any worktree or branch.
-5. **Publish when applicable:** Push the target branch ONLY when required by `committing-work` (explicit user request, declared host `vcs` policy, or a tracked remote workflow); report any branch-protection rejection under `confirming-with-the-user`.
+5. **Publish when applicable:** Push the target branch ONLY when the user explicitly requests pushing or the host's declared `vcs` policy requires pushing (per `committing-work`); report any branch-protection rejection under `confirming-with-the-user`.
 6. **Remove merged worktrees safely:** From the target checkout, for every worktree inside the worktree directory (`.worktrees/` or `worktrees/` or host-declared dir) that has its own commits, is an ancestor of `<target-branch>`, has clean `git status --porcelain`, and has no active process:
 
 ```bash

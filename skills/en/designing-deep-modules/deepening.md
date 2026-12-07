@@ -1,39 +1,21 @@
 # Deepening Shallow Modules
 
-> Normative keywords (MUST, MUST NOT, SHOULD, MAY, …) are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
+> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY, OPTIONAL — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
 
-## Classify Each Dependency First
+## 1. Classify Dependencies Before Merging
 
-Before deepening a cluster of shallow modules → you MUST classify every dependency the resulting module will have into one of these four categories.
+- **In-process dependency** — pure computation and in-memory state with no I/O.
+- **Local-substitutable dependency** — infrastructure with a faithful local stand-in runnable inside the test suite.
+- **Remote-owned dependency** — the host project's own networked services.
+- **True external dependency** — third-party services outside the host project's control.
 
-### 1. In-process
+- Before deepening a cluster of shallow modules → you MUST classify every dependency of the resulting module into one of the four categories above.
+- A faithful local stand-in exists → you MUST NOT expose the dependency as an interface port merely for testing.
+- A dependency is true external → the deepened module MUST accept it through an injected port.
 
-**In-process dependency** — pure computation and in-memory state; no I/O.
+## 2. Seam Discipline & Test Migration
 
-### 2. Local-substitutable
-
-**Local-substitutable dependency** — real infrastructure with a faithful local stand-in that can run inside the test suite.
-
-A local stand-in exists → you MUST NOT surface the dependency as a port on the module's interface just for testing.
-
-### 3. Remote but owned
-
-**Remote but owned dependency** — the host project's own services across a network.
-
-### 4. True external
-
-**True external dependency** — third-party services the host project does not control.
-
-The dependency is true external → the deepened module MUST take the dependency as an injected port.
-
-## Seam Discipline
-
-- When structuring the implementation → it MAY keep private internal seams.
-- Tests find private internal seams convenient → those seams MUST NOT be exposed through the interface on that basis.
-
-## Test Migration: Replace, Don't Layer
-
-When deepening absorbs shallow modules → you MUST replace their implementation-coupled internal tests:
-
-1. Write interface-level tests asserting observable caller-visible outcomes for every behavior the old tests guarded.
-2. Verify coverage equivalence against the old test cases, then delete the implementation-coupled internal tests immediately rather than keeping duplicate suites alive.
+- Structuring the deepened implementation → you MAY keep private internal seams.
+- Private internal seams make tests convenient → you MUST NOT expose them on the public interface on that basis.
+- Deepening absorbs shallow modules → you MUST write interface-level tests asserting observable caller-visible outcomes for every behavior the old tests guarded, verify coverage equivalence, and delete the implementation-coupled internal tests rather than keeping duplicate suites.
+- `refactoring-architecture` freezes public-interface tests during Phase 4 → you MUST replace or delete only internal module tests during Phase 4 (without running them) and defer any public-interface test edits until Phase 5.

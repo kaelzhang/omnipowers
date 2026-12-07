@@ -1,6 +1,6 @@
 ---
 name: fixing-bugs
-description: Use when fixing a bug, crash, test failure, regression, or build/performance fault ("修 bug", "回归测试", "排查") — you MUST reproduce it red and name the root cause before changing production code
+description: Use when fixing a bug, crash, test failure, regression, or build or performance fault ("fix bug", "regression test", "debug") — you MUST reproduce it red and name the root cause before changing production code
 ---
 
 # Fixing Bugs
@@ -13,148 +13,59 @@ description: Use when fixing a bug, crash, test failure, regression, or build/pe
 REPRODUCE IT RED — NAME THE ROOT CAUSE — ONLY THEN CHANGE PRODUCTION CODE
 ```
 
-- You MUST NOT modify production code until a test reproduces the bug and you have watched it fail for the bug's reason.
+- Until a test reproduces the bug and you have watched it fail for the bug's reason → you MUST NOT modify production code.
 - Before you can state the root cause → you MUST NOT propose or apply a fix.
-- The fix was written first → you MUST stash or remove it from the working tree, reproduce the bug with a failing test against the unfixed code, then restore the fix and watch the test pass; you MUST NOT leave the fix active in the working tree while running the red test.
-- You MUST NOT write a test that passes against the buggy code and call it a regression test.
+- A fix was written first → you MUST stash or remove it from the working tree, run the reproducing test red against unfixed code, and only then restore the fix; you MUST NOT run the red test with the fix active.
+- Any technical failure (bug, crash, wrong output, regression, test failure, build or performance fault) → you MUST apply this skill, MUST NOT skip it when the change looks trivial, and MUST NOT stretch it to feature work.
 
-## When to Use
+## 1. Reproduce Red
 
-- Any technical failure — a bug, a crash, an exception, wrong output, a regression, a test failure, a performance problem, a build failure, an integration issue, a "works on my machine" report → you MUST apply this skill.
-- The issue "seems simple", is "one line", or you are in a hurry → you MUST NOT skip this skill.
-- Nothing is broken and you are adding a capability → you MUST NOT stretch this skill to cover feature work.
+- Reproducing the bug → you MUST reconstruct the triggering input and state through the host project's own test runner, MUST assert the exact expected behavior, and MUST NOT assert buggy behavior or call a test that passes on unfixed code a regression test.
+- Outside Phase 5 batch convergence under `refactoring-architecture` → each reproducing test MUST cover one defect and MUST be named after the behavior it pins.
+- The fault is a performance regression → the reproducing check MUST measure against a captured baseline rather than reading logs.
+- No clean module-level seam exists without coupling to private internals → you MUST write the reproducing test at the nearest outer caller or integration boundary that exercises the path and MUST record the missing seam as follow-up.
+- Verifying the red run → you MUST confirm the test fails (not merely errors on setup or syntax) for the bug's exact manifestation, and when it passes or fails differently you MUST fix the test before touching production code.
+- No obvious feedback loop is available → read `@building-a-feedback-loop.md` and apply it.
+- A test or intermittent failure waits on an arbitrary delay → read `@condition-based-waiting.md` and apply it.
+- The reproducing test needs a mock, stub, fake, or test-only hook → read `@testing-anti-patterns.md` and apply it.
 
-## REPRODUCE — a failing test that triggers the bug
+## 2. Name the Root Cause
 
-- You MUST produce a command, test, or script that runs red for the bug's reason, and you MUST have observed its red output before going further.
-- During reproduction → you MUST reconstruct the triggering input, data, and state in the fixture and assert the correct behavior — the exact value, error message, status, or count the report names.
-- During reproduction → you MUST NOT assert the buggy behavior or a vague "it works".
-- Each reproducing test MUST cover one defect and MUST be named after the behavior it pins, readable as a sentence.
-- You MUST run it through the host project's own test runner, following that project's test-file conventions.
+- Tracing the failure → you MUST trace backward along the call chain from the failing assertion to the origin where invalid state enters, and MUST NOT patch the symptom or stop at the first editable frame.
+- The root cause is not evident from the failing test, three fixes have failed, or each fix exposes a new problem elsewhere → read `@investigating.md` and apply it.
 
-No obvious loop is available → read `@building-a-feedback-loop.md` and apply it.
+## 3. Fix Minimally & Verify Green
 
-- The problem is a **performance** problem → the loop MUST be a measurement with a captured baseline, not logs.
+- Applying the fix → you MUST make the minimal change at the root cause in the actual shipped production code, MUST NOT bundle unrelated refactoring or feature work, and MUST NOT substitute an unapplied code snippet.
+- A test fails → you MUST fix the production code, and MUST NOT weaken assertions, narrow inputs, skip, or delete a test without quoting the contradicted user requirement and obtaining explicit user approval.
+- Verifying the fix → you MUST confirm the reproducing test and affected-area tests pass with zero new errors or warnings, and MUST state the confirmed root cause in one line in your change description.
+- Diagnostic probes were inserted during investigation → a grep for your probe tag MUST return empty before calling the fix verified.
+- Throwaway harnesses or reproduction scripts were created → you MUST delete them (or deliberately promote them into the test suite) before calling the fix verified.
 
-A test waits on an arbitrary delay → read `@condition-based-waiting.md` and apply it.
+## 4. Sweep & Harden
 
-- No loop can be built after real effort → you MUST escalate through the `confirming-with-the-user` skill with a record of what you attempted and a concrete ask — exact logs, reproduction steps, environment details, or access.
+- After the fix passes → you MUST search the codebase for every other site that shares this root cause, MUST report the exact searches run (or state that only one site exists), and MUST NOT claim `"no other sites"` without running those searches.
+- Another site shares the defect → you MUST fix it in this change under test coverage (or make a latent site safe or record it in host follow-up work), without restarting the investigation cycle per site.
+- Covering multiple swept sites → one regression test MAY cover several sites.
+- Tests are green → you SHOULD add tests for adjacent boundary, null, empty, or concurrent cases of the same defect.
+- Tests are green and an invalid value crossed multiple layers or the bug recurred → multi-layer defensive validation, assertions, or lint guards MAY follow as a separate change.
+- Adding multi-layer defensive validation or refactoring cleanup → you MUST NOT bundle prevention work into the minimal fix or alter behavior while keeping tests green.
 
-### Verify it fails — for the bug's reason
+## The Only Exception
 
-Verifying failure for the bug's reason is REQUIRED. You MUST NOT skip verification of that failure.
+You MAY skip the reproducing test ONLY when reproduction is impossible in any automated or human-driven harness after exhausting every feedback-loop route (not when reproduction is merely difficult, in third-party usage, or done manually), and only after completing all three steps:
 
-- You MUST confirm the test **fails** rather than merely errors out, that it fails **the way the bug manifests**, and that the defect causes the failure — not a typo or a wrong import.
-- The reproducing test passes → you MUST fix that test until it goes red for the bug's reason.
-- The failure differs from the bug → you MUST keep working.
-
-## ROOT CAUSE — before any fix
-
-- You MUST trace from the failing assertion to the line that produces the wrong result, and you MUST fix at the level where the cause lives, not where the symptom surfaces.
-
-The cause is not evident from the failing test → read `@investigating.md` and apply it.
-
-- The root cause is unknown → you MUST keep investigating.
-- The root cause is unknown → you MUST NOT patch a symptom you do not understand, and you MUST NOT pretend to understand.
-
-## FIX — minimal change at the cause
-
-- During the fix → you MUST fix the root cause.
-- During the fix → you MUST NOT patch the symptom.
-- During the fix → you MUST make the minimal change.
-- In the same change → you MUST NOT refactor unrelated code, add features, or fix unrelated bugs.
-- You MUST apply the fix to the host project's actual production implementation — the code that ships and that your reproducing test exercises.
-- You cannot locate that implementation → you MUST keep searching for it.
-- You cannot locate that implementation → you MUST NOT substitute a standalone "corrected" function, a snippet, or sample code as the fix.
-
-### Verify it passes
-
-Verifying that the reproducing test passes is REQUIRED.
-
-- You MUST confirm the reproducing test now **passes** and the tests covering the changed area still pass, with pristine output — no new errors or warnings.
-- The reproducing test still fails → you MUST fix the code, not the test.
-- Other tests broke → you MUST fix the code.
-- During verification → a grep for your probe tag MUST return nothing, throwaway harnesses and repro scripts MUST be deleted or promoted into real tests deliberately, and the change description MUST state the confirmed root cause in one line.
-
-## A test states a requirement
-
-- A test that should be passing fails → you MUST fix the code. You MUST NOT weaken the assertion, narrow the input, delete the test, skip it, or mark it expected-to-fail.
-- A test looks wrong to you but contradicts nothing the user has stated → you MUST NOT change it until you have quoted the requirement you believe it violates and obtained the user's explicit approval.
-
-## SWEEP — every other site of the same root cause
-
-- The fix is verified → you MUST search the codebase for every other site that shares this root cause — the same call pattern, the same missing guard, the same wrong assumption, the same copied block — and you MUST state which searches you ran. A search you did not run MUST NOT be reported as "no other sites".
-- A site found has the defect → you MUST fix it in this change, covered by a test that fails without the fix. One test MAY cover several sites. For fixes at sites found by the sweep → you MUST NOT restart the cycle for each of them.
-- A site found rests on the same assumption but cannot fail today → you MUST make it safe now, or record it where the host keeps follow-up work and name it in your report.
-- The root cause exists at exactly one site → you MUST say so.
-- During the sweep → you MUST run only the searches the root cause defines, and you MUST NOT audit unrelated code.
-
-## HARDEN — cover the defect class
-
-- The suite is green → you SHOULD add tests for adjacent cases of the same defect (boundary, null, zero, concurrent) wherever they could plausibly fail.
-- The suite is green and the bug was an invalid value reaching a dangerous operation → you SHOULD guard each layer that value crosses.
-
-The suite is green and the bug was an invalid value reaching a dangerous operation → read `@defense-in-depth.md` and apply it.
-
-- The suite is green → you MAY clean up the fix (names, duplication).
-- During cleanup → you MUST keep every test green.
-- During refactoring → you MUST NOT change behavior.
-- The bug reached users or production, has recurred, or the sweep found it at two or more sites → a cheap hardening (a validation, an assertion, a lint rule) MAY follow as its own change.
-- The bug reached users or production, has recurred, or the sweep found it at two or more sites → you MUST NOT bundle the prevention work into the fix itself.
-
-## When the Regression Test Is Hard to Write
-
-The test needs elaborate setup, near-total mocking, or you cannot isolate the bug at one seam → read `@hard-to-test.md` and apply it.
-
-## The Only Exception — when you cannot reproduce it
-
-The reproducing test is REQUIRED.
-
-You MAY skip the reproducing test ONLY when reproduction is genuinely impossible after real effort, and only after completing all three requirements below before treating the fix as done:
-
-1. You MUST summarize the complete reasons reproduction is impossible.
-2. You MUST obtain the user's explicit permission to proceed without a reproducing test.
-3. You MUST add a comment in the relevant production code recording that no regression test exists and why.
-
-- Outside the Only Exception → you MUST NOT skip the reproducing test, including for a fix judged "obvious", "too small", or urgent, or when no tests exist nearby.
-- Reproduction is hard, or real effort is not yet exhausted → a reproducing test is still REQUIRED.
-- Reproduction is hard, or real effort is not yet exhausted → you MUST keep investigating.
-- Reproduction is hard, or real effort is not yet exhausted → you MUST NOT guess at the fix.
-- You reproduced the bug manually → a reproducing test is still REQUIRED.
-- The bug is in third-party code → you MUST test your usage and pin the behavior you depend on.
-
-## Testing Anti-Patterns
-
-The regression test needs a mock, stub, fake, or test-only hook → you MUST read `@testing-anti-patterns.md` and avoid testing mock behavior instead of real behavior, adding test-only methods to production classes, and mocking without understanding dependencies.
+1. You MUST summarize the concrete reasons no boundary or harness can reproduce the bug.
+2. You MUST obtain the user's explicit permission under `confirming-with-the-user` to proceed without a reproducing test.
+3. You MUST add a durable comment in the changed production code recording why no regression test exists.
 
 ## Red Flags — STOP
 
-Any red flag below → you MUST revert the fix, reproduce with a failing test, name the cause, then fix:
-
-- "Quick fix now, investigate later" / "Just try changing X and see" / "It's probably X, let me fix that"
-- "I don't fully understand but this might work"
-- "It's one line, I'll skip the test and check by hand"
-- "I reproduced it manually, that counts"
-- "That assertion is too strict / this test is outdated — I'll adjust it"
-- "Here's the corrected function" — a snippet in place of a patch to the real implementation
-- "This bug is different because..."
-- "One more try" after three failed fixes, or each fix exposing a new problem elsewhere
-
-You are about to try a fix after three failed fixes, or each fix exposes a new problem elsewhere → read `@investigating.md` and apply it.
-
-## Verification Checklist
-
-You MUST be able to check every box before calling the bug fixed:
-
-- [ ] Reproduced the bug with a test that failed first, the way the bug manifests
-- [ ] Located the root cause; fixed the cause, not the symptom
-- [ ] Made the minimal fix (no unrelated changes)
-- [ ] The reproducing test passes; affected-area tests passed after the last code change (full-suite regression runs at milestone integration); output pristine
-- [ ] No test was weakened, narrowed, skipped, or deleted to reach green
-- [ ] Probes removed and their removal verified; the change description names the root cause
-- [ ] The regression test remains in the suite
-- [ ] Swept for other sites of the same root cause, naming the searches run
-- [ ] Every site found is fixed in this change, made safe, or recorded as follow-up
-- [ ] Adjacent cases of the same defect are covered, or their absence is justified
-
-You cannot check every box, except a missing reproducing test under the Only Exception conditions above → you MUST start over.
+| Thought | Command |
+| --- | --- |
+| "Quick fix now, investigate later" / "It's probably X, let me try changing it" | Revert the edit; reproduce red and name the root cause first. |
+| "It's a one-line fix; I reproduced it manually" | Write the automated reproducing test and watch it fail first. |
+| "No clean unit seam exists, so I'll skip the test or poke private fields" | Test at the nearest outer caller or integration boundary and record the missing seam. |
+| "That assertion is too strict — I'll adjust the test" | Fix production code; never weaken a test without explicit user approval. |
+| "Here is the corrected snippet" | Patch and verify the host project's actual production file. |
+| "One more try" after three failed fixes | Stop patching and run `@investigating.md` architectural escalation. |

@@ -1,6 +1,6 @@
 ---
 name: optimizing-context
-description: Use only when the user explicitly asks to shrink repository context, knowledge-base load, or model input volume — "slim context", "slim the knowledge base", "optimize input size", "精简上下文", "精简知识库", "优化输入大小" — you MUST cut resident load without losing any applicable rule or verbatim ruling, and this skill MUST NOT fire without an explicit request
+description: Use only when the user explicitly asks to shrink repository context, knowledge-base load, or model input volume — "slim context", "slim the knowledge base", "optimize input size", "context optimization" — you MUST cut resident load without losing any applicable rule or verbatim ruling, and this skill MUST NOT fire without an explicit request
 ---
 
 # Optimizing Context
@@ -74,23 +74,14 @@ Load tiers — the five canonical homes for retained material:
 - Before claiming optimization success → you MUST report before-and-after canonical resident bytes and verify on representative tasks that moved rules still surface with source citations while unrelated packs stay unloaded.
 - Evaluating byte or token numbers → you MUST NOT compare different runners or models, report uncached input alone without total and cached figures, or count an errored, permission-blocked, or incomplete run as a saving.
 
-## Rationalizations — Rejected
-
-| Excuse | Reality |
-| --- | --- |
-| "`@docs/arch.md` shrinks `CLAUDE.md` to 60 lines" | Bare `@` imports expand at launch and save zero tokens; wrap paths in backticks with a task-signal route or use path-scoped rules. |
-| "Summarizing 150 rulings into a 5 KB digest is faster" | Summarizing destroys exact exemption bounds and dates; split by domain and preserve binding quotations byte for byte. |
-| "Telling the brief to `Read AGENTS.md` avoids copying rules" | The host already injects `AGENTS.md`; telling workers to read it again pays for it twice. |
-| "The gate script exited 0 on the repo; seeding bugs wastes time" | An unseeded check can match nothing and exit 0; prove each defect turns red in a disposable copy first. |
-| "A 100-line cap stops bloat" | One 14 KB line bypasses a line cap; gate bytes on the unit the loader reads. |
-| "Valid `paths:` YAML guarantees firing in worktrees" | Path globs anchored to the main checkout miss sibling worktrees; verify the real launch directory. |
-| "Input tokens dropped 52% on the new run" | Cross-runner comparisons and permission-blocked early exits fake savings; require comparable completion on the same runner. |
-
 ## Red Flags — STOP
 
 | Thought | Command |
 | --- | --- |
-| "I'll reorganize `CLAUDE.md` using `@` imports to save context." | Stop; use conditional routes or path-scoped rules instead. |
-| "I'll rewrite old rulings into clean one-line takeaways." | Stop; keep verbatim quotations and verify byte-for-byte conservation. |
-| "IDs D01..D150 all exist in the new shards, so nothing was lost." | Compare the entry multiset and ordered per-ID quotations against `HEAD`. |
-| "The check passed on the refactored tree, time to commit." | Seed a broken link, an over-budget file, and a mutated quote in a temp copy first. |
+| "`@docs/arch.md` shrinks `CLAUDE.md` to 60 lines." | Stop; bare `@` imports expand at launch — use backticked paths with a conditional route or path-scoped rules. |
+| "Summarizing 150 rulings into a 5 KB digest is faster, or IDs D01..D150 all exist so nothing was lost." | Stop; preserve binding quotations verbatim and verify the entry multiset and ordered per-ID quotations byte for byte against `HEAD`. |
+| "Telling the brief to `Read AGENTS.md` avoids copying rules." | Stop; the host already injects `AGENTS.md` — remove both the copied block and the re-read instruction. |
+| "The gate script exited 0 on the refactored tree; seeding bugs wastes time." | Stop; seed a broken link, an over-budget file, and a mutated quote in a disposable copy and watch each turn red first. |
+| "A 100-line cap stops bloat." | Stop; gate byte counts on the unit the loader reads, never line count alone. |
+| "Valid `paths:` YAML guarantees firing in worktrees." | Stop; verify trigger firing from the real launch directory against sibling worktrees. |
+| "Input tokens dropped 52% on the new run." | Stop; require comparable task completion on the same runner and report total, cached, and uncached input together. |

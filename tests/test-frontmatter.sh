@@ -1,55 +1,139 @@
 #!/usr/bin/env bash
 # Frontmatter integrity — runs free, on every `make test`.
-# Catches the failure that has shipped twice: a bare colon inside an unquoted
-# description value, which makes the whole skill unparseable to its host.
+# Catches bare colons in unquoted descriptions, unclosed/unescaped quotes,
+# garbage non-key:value lines, empty descriptions, and directory-name mismatches.
 set -uo pipefail
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 echo "== frontmatter =="
 fail=0; ran=0
 
-for md in "$DIR"/skills/*/*/SKILL.md; do
-  [ -f "$md" ] || continue
-  name="$(basename "$(dirname "$md")")"
-  ran=$((ran + 1))
-  out="$(python3 - "$md" "$name" <<'PY'
+validate_one() { # <md_path> <expected_name> [--no-pyyaml]
+  python3 - "$1" "$2" "${3:-}" <<'PY'
 import sys, re
-path, dirname = sys.argv[1], sys.argv[2]
-src = open(path, encoding="utf-8").read()
+
+path, dirname, flag = sys.argv[1], sys.argv[2], sys.argv[3]
+if flag == "--no-pyyaml":
+    sys.modules["yaml"] = None  # force stdlib YAML-subset parser
+
+src = open(path, encoding="utf-8").read().replace("\r\n", "\n")
 if not src.startswith("---\n"):
     print("no frontmatter block"); sys.exit(1)
 end = src.find("\n---\n", 4)
 if end == -1:
     print("frontmatter block is not closed"); sys.exit(1)
 fm = src[4:end]
-try:
-    import yaml
-    d = yaml.safe_load(fm)
-    if not isinstance(d, dict):
-        print("frontmatter is not a mapping"); sys.exit(1)
-    keys = set(d)
-except ImportError:
-    # No PyYAML: catch the one failure mode that matters, by hand.
+
+def parse_stdlib(fm_text: str):
     d, keys = {}, set()
-    for line in fm.split("\n"):
-        m = re.match(r'^([A-Za-z_][\w-]*):\s*(.*)$', line)
-        if not m:
+    for raw_line in fm_text.split("\n"):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
             continue
-        k, v = m.group(1), m.group(2)
-        keys.add(k); d[k] = v
-        if v and v[0] not in "\"'" and re.search(r':\s', v):
-            print(f"unquoted '{k}' contains a bare colon — YAML will not parse it")
+        m = re.match(r"^([A-Za-z_][\w-]*):(?:[ \t]+(.*))?$", raw_line)
+        if not m:
+            print(f"invalid frontmatter line: {raw_line!r}")
             sys.exit(1)
+        k, v = m.group(1), (m.group(2) or "").strip()
+        if k in keys:
+            print(f"duplicate frontmatter key '{k}'")
+            sys.exit(1)
+        if not v:
+            print(f"'{k}' is empty or wrapped onto the next line")
+            sys.exit(1)
+        if v[0] == '"':
+            i = 1
+            buf = []
+            closed = False
+            while i < len(v):
+                ch = v[i]
+                if ch == "\\":
+                    if i + 1 >= len(v):
+                        print(f"trailing escape in double-quoted '{k}'")
+                        sys.exit(1)
+                    buf.append(v[i + 1])
+                    i += 2
+                    continue
+                if ch == '"':
+                    tail = v[i + 1:].strip()
+                    if tail and not tail.startswith("#"):
+                        print(f"unescaped inner quote or trailing text in '{k}'")
+                        sys.exit(1)
+                    closed = True
+                    break
+                buf.append(ch)
+                i += 1
+            if not closed:
+                print(f"unclosed double quote in '{k}'")
+                sys.exit(1)
+            val = "".join(buf)
+        elif v[0] == "'":
+            i = 1
+            buf = []
+            closed = False
+            while i < len(v):
+                if v[i] == "'":
+                    if i + 1 < len(v) and v[i + 1] == "'":
+                        buf.append("'")
+                        i += 2
+                        continue
+                    tail = v[i + 1:].strip()
+                    if tail and not tail.startswith("#"):
+                        print(f"unescaped inner quote or trailing text in '{k}'")
+                        sys.exit(1)
+                    closed = True
+                    break
+                buf.append(v[i])
+                i += 1
+            if not closed:
+                print(f"unclosed single quote in '{k}'")
+                sys.exit(1)
+            val = "".join(buf)
+        else:
+            if v[0] in "|>@`*&!%{}[],":
+                print(f"unsupported or multiline YAML indicator '{v[0]}' in '{k}'")
+                sys.exit(1)
+            if re.search(r":(?:\s|$)", v):
+                print(f"unquoted '{k}' contains a bare colon — YAML will not parse it")
+                sys.exit(1)
+            val = re.sub(r"\s+#.*$", "", v)
+        keys.add(k)
+        d[k] = val
+    return d, keys
+
+# Always run the hardened stdlib YAML-subset checks so behavior is strict with or without PyYAML.
+d, keys = parse_stdlib(fm)
+
+try:
+    import yaml  # type: ignore
+    if yaml is not None:
+        yd = yaml.safe_load(fm)
+        if not isinstance(yd, dict):
+            print("frontmatter is not a mapping"); sys.exit(1)
+        keys = set(yd)
+        d = {k: ("" if val is None else str(val)) for k, val in yd.items()}
+except ImportError:
+    pass
+except Exception as exc:
+    print(f"YAML parse error: {exc}"); sys.exit(1)
+
 for k in ("name", "description"):
     if k not in keys:
         print(f"missing '{k}'"); sys.exit(1)
 if str(d["name"]).strip() != dirname:
     print(f"name '{d['name']}' does not match directory '{dirname}'"); sys.exit(1)
-body = re.search(r'^description:(.*)$', fm, re.M)
-if body and body.group(1).strip() == "":
-    print("description is empty or wrapped onto the next line"); sys.exit(1)
+if not str(d["description"]).strip():
+    print("description is empty"); sys.exit(1)
 PY
-)"
-  if [ -n "$out" ]; then echo "  ✗ $name — $out"; fail=1; else echo "  ✓ $name"; fi
+}
+
+for md in "$DIR"/skills/*/*/SKILL.md; do
+  [ -f "$md" ] || continue
+  name="$(basename "$(dirname "$md")")"
+  locale="$(basename "$(dirname "$(dirname "$md")")")"
+  label="$locale/$name"
+  ran=$((ran + 1))
+  out="$(validate_one "$md" "$name")"
+  if [ -n "$out" ]; then echo "  ✗ $label — $out"; fail=1; else echo "  ✓ $label"; fi
 done
 
 echo "  → checked=$ran failed=$fail"

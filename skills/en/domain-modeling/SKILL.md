@@ -9,33 +9,20 @@ description: Use when the project maintains CONTEXT.md or docs/adr/ and domain t
 
 ## The Four Actions
 
-While designing or discussing the domain → you MUST perform each action below whenever its trigger appears.
+- While designing or discussing the domain, a term is used in conflict with its glossary definition → you MUST call out the conflict immediately.
+- A domain word is vague or overloaded → you MUST propose one canonical term and name the displaced alternatives.
+- A domain definition or relationship is proposed → you SHOULD probe its boundaries with concrete edge-case scenarios.
+- A claim is made about how the domain works → you MUST check whether the code agrees and surface any contradiction.
 
-1. A term is used in a way that conflicts with its glossary definition → you MUST call it out immediately.
-2. A word is vague or overloaded → you MUST propose one precise canonical term and name the alternatives it displaces.
-3. A definition or relationship is proposed → you MUST invent concrete scenarios that probe its boundaries.
-4. A claim is made about how the domain works → you MUST check whether the code agrees, and surface any contradiction.
+## Recording Resolutions & Three-Gate ADRs
 
-## Recording Resolutions
-
-- Terms are resolved in a project using a glossary (or when asked to create one) → you MUST update `CONTEXT.md` before ending the round, batching same-round term updates into one write.
+- Terms are resolved in a project using a glossary (or when asked to create one) → you MUST update the glossary file at the location resolved below before ending the round, batching same-round term updates into one write.
 - Writing or updating the glossary → read `@context-format.md` and apply it.
-- A decision passes the ADR gate below → read `@adr-format.md` and apply it.
+- **ADR three-gate test** — a decision is (1) hard to reverse, (2) surprising to a future reader without context, and (3) chosen from real alternatives after weighing concrete trade-offs.
+- A decision does not satisfy all three ADR gates → you MUST NOT create an ADR.
+- A decision satisfies all three ADR gates → read `@adr-format.md` and apply it.
 
-## ADRs — the Three-Gate Test
+## Artifact Locations & Lazy Creation
 
-- **Hard to reverse** — changing the decision later carries real cost.
-- **Surprising without context** — a future reader would ask why it is this way.
-- **A real trade-off was weighed** — genuine alternatives existed and one was chosen for specific reasons.
-
-A decision does not satisfy all three gates → you MUST NOT create an ADR.
-
-## Artifact Locations
-
-- Glossary and ADR artifact role — `design-docs`, with location resolved per `using-omnipowers`; fallback — the glossary at the **host project root** as `CONTEXT.md`, ADRs in `docs/adr/`.
-- Placing a glossary or ADR → it MUST NOT be placed under `.omnipowers/` or any other agent-only directory.
-
-## Lazy Creation
-
-- Creating artifacts → you MUST NOT scaffold artifacts ahead of need: no empty `CONTEXT.md`, no empty `docs/adr/`.
-- An artifact is absent → you MUST NOT nag about its absence.
+- Glossary and ADR artifact role — `design-docs`, resolved per `using-omnipowers`, with fallback `CONTEXT.md` at the host project root for the glossary and `docs/adr/` for ADRs.
+- Placing or bootstrapping artifacts → you MUST NOT place a glossary or ADR under `.omnipowers/` or any agent-only directory, scaffold empty `CONTEXT.md` or `docs/adr/` ahead of need, or nag when either artifact is absent.

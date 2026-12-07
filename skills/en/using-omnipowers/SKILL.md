@@ -12,8 +12,10 @@ Skill scope — agents other than subagents dispatched to execute one specific s
 ## Applying Skills
 
 - Before responding or acting → you MUST check whether an installed skill's trigger matches the work you are about to do, and follow every `MUST` and `MUST NOT` rule of each matching skill.
+- At conversation start or after context compaction, the host project has an existing standing-requirements file (`docs/design/standing-requirements.md` or the path declared under `Omnipowers`) or active `.omnipowers/` work state → you MUST read it before acting.
 - A skill's trigger names a different situation, or the skill is already loaded in context → you MUST NOT invoke it.
 - Applying a skill → you MUST NOT invent exceptions (satisfying every listed condition when using a `MAY … ONLY when …` escape), copy internal checklists into replies or host task UIs, or report completion when a checklist item fails.
+- A loaded skill carries a relative `@<file>` pointer → you MUST resolve it against that skill's own directory, never against the host project's working directory.
 - The host offers a skill-invocation mechanism → you MUST use it.
 - Context is compacted or resumed → you MUST reload only the skills governing work that is still active or upcoming, without reloading completed early-phase skills or repeating one-time actions.
 - Two skills both look applicable → read `@skill-map.md` and apply it.
@@ -26,7 +28,7 @@ Artifact role — one of `design-docs`, `work-state`, `records`, `scratch`, or `
 Artifact-location resolution — the first applicable entry below:
 
 1. Session location — a path the user states in this session.
-2. Host-declared location — the row for that role in the `Omnipowers` section of `AGENTS.md` / `CLAUDE.md` (or a file it points to), whose `write-authority`, `vcs`, `isolation`, and `continuation` policy rows also override skill defaults.
+2. Host-declared location — the row for that role in the `Omnipowers` section of `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` (or a file it points to), whose `write-authority`, `vcs`, `isolation`, and `continuation` policy rows also override skill defaults.
 3. Existing role location — where the host unambiguously keeps documents of that role.
 4. Fallback location — the fallback path named by the skill (creating missing parent directories automatically).
 

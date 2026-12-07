@@ -1,8 +1,6 @@
 # ADR Format
 
-ADR-format load condition — a decision has passed all three gates (hard to reverse, surprising without context, real trade-off weighed) and you are writing the ADR.
-
-> Normative keywords (MUST, MUST NOT, SHOULD, MAY, …) are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
+> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY, OPTIONAL — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
 
 ## Template
 
@@ -11,14 +9,10 @@ ADR-format load condition — a decision has passed all three gates (hard to rev
 
 {YYYY-MM-DD}
 
-{One paragraph: the situation, what was decided, and why — including what the
-choice cost or ruled out.}
+{One paragraph: the situation, what was decided, and why — including what the choice cost or ruled out.}
 ```
 
-A section, header, or field beyond this template carries no real content → you MUST NOT add it.
-
-## Optional sections
-
-- Adding an **Alternatives** section → it MAY be added only when the rejected options are worth remembering, meaning someone plausibly re-proposes them later.
-- Adding a **Consequences** section → it MAY be added only when a non-obvious downstream effect needs to be on record.
-- A decision is actually revisited → a **Status** field (`accepted | superseded by ADR-NNNN`) MAY be added.
+- A section, header, or field beyond this template carries no substantive content → you MUST NOT add it.
+- Rejected options are plausible future re-proposals → you MAY add an **Alternatives** section.
+- A non-obvious downstream effect requires durable record → you MAY add a **Consequences** section.
+- An existing decision is revisited → you MAY add a **Status** field (`accepted | superseded by ADR-NNNN`).

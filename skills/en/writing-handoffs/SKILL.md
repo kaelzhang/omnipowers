@@ -1,92 +1,54 @@
 ---
 name: writing-handoffs
-description: Use only when the user explicitly asks to hand off or compact this session for another agent ("handoff", "continuation/resume doc", "写交接文档") — you MUST produce a handoff document a zero-context agent can resume from, and MUST NOT fire without that explicit request
+description: Use only when the user explicitly asks to hand off or compact this session for another agent ("handoff", "continuation doc", "resume doc") — you MUST produce a handoff document a zero-context agent can resume from, and MUST NOT fire without that explicit request
 ---
 
 # Writing Handoffs
 
 > Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY, OPTIONAL — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
 
-## Overview
+## User-Initiated Only & Scope
 
-- When writing a handoff → you MUST make the handoff and its referenced artifacts sufficient for an agent with zero access to this conversation to continue the work.
+- Without an explicit user request to hand off or compact the session → this skill MUST NOT fire or write a handoff document.
+- You judge that a handoff would help → you MAY mention that option in one sentence.
+- Writing a handoff → the handoff and its referenced artifacts MUST be sufficient for an agent with zero access to this conversation to resume (scoped to the user's stated next-session purpose with one-line pointers for unrelated threads, or covering all open work when no purpose is stated), and MUST NOT reference this conversation itself ("as discussed above", "our earlier message") or copy full artifact contents inline.
+- The host already maintains live `work-state` documents → you MUST update those documents first and write `Current state`, `Next steps`, and `Open questions / blockers` in the handoff as concise `file:section` pointers rather than duplicating prose.
 
-## User-Initiated Only
+## Section Rules & Template
 
-- Without an explicit user request to hand off or compact the session → this skill MUST NOT fire on your own initiative.
-- You believe a handoff would help → you MAY say so in one sentence.
-- Until the user asks for a handoff → you MUST NOT write the document.
-
-## Scope — Purpose-Tailored
-
-- The user states what the next session is for → the handoff MUST be scoped to that purpose: full detail for it, at most a one-line pointer for unrelated open threads.
-- No purpose is stated → the handoff MUST cover **all** open work in the session.
-
-## Required Sections
-
-When writing the document → you MUST include all of the following sections, in this order, with the specified content:
-
-1. **Goal** — what the work is trying to achieve, and the definition of done.
-   - When reading Goal alone → the successor MUST be able to tell when to stop.
-2. **Current state — with evidence** — what is done and what is in progress.
-   - For every "done" claim → you MUST cite the verification you actually observed (the test command and its result, the review outcome, the command output).
-   - For a claim you did not verify → you MUST label it unverified.
-3. **Artifact index** — every spec, plan, commit, diff, and file the work touches or depends on, referenced **by path, commit hash, or identifier**, with at most one line of relevance per entry.
-   - When writing the handoff → you MUST NOT duplicate an artifact's content into it.
-4. **Next steps** — concrete, ordered actions.
-   - For each step → you MUST make it specific enough to start without re-deriving the analysis.
-5. **Open questions / blockers** — every unresolved decision, missing input, and external blocker; "none" explicitly when there are none.
-6. **Suggested skills** — skills for the successor agent to invoke and their purposes.
-   - When resuming the work → the successor agent SHOULD invoke the suggested skills for their stated purposes.
-   - When writing the handoff → the Suggested skills section is REQUIRED.
-7. **Constraints** — every rule that binds the work: user preferences stated this session, project rules, locked decisions, things explicitly ruled out.
-
-## Template
+- Authoring the handoff → you MUST include every section in the template below in order: `Goal` MUST state a stop condition readable alone; every `DONE` item MUST cite observed verification evidence while unverified items MUST be labeled `UNVERIFIED`; `Next steps` MUST be specific enough to start without re-deriving analysis; and `Suggested skills` is REQUIRED.
+- Resuming from a handoff → the successor agent SHOULD invoke the listed `Suggested skills` for their stated purposes.
 
 ```markdown
 # Handoff — <purpose> (<date>)
 
 ## Goal
-<what the work achieves; definition of done>
+<what the work achieves; observable definition of done>
 
 ## Current state
-- DONE: <item> — evidence: <command/test/review observed and its result>
-- IN PROGRESS: <item> — <exactly where it stands>
-- UNVERIFIED: <item> — <why verification is still owed>
+- DONE: <item or file:section pointer> — evidence: <command/test/review observed and result>
+- IN PROGRESS: <item or file:section pointer> — <exact current state>
+- UNVERIFIED: <item> — <verification still owed>
 
 ## Artifact index
-- <path | commit hash | id> — <one line: why it matters>
+- <path | commit hash | id> — <one line of relevance>
 
 ## Next steps
-1. <concrete, ordered action>
+1. <concrete ordered action, or file:section pointer into updated live work-state>
 
 ## Open questions / blockers
-- <item, or "none">
+- <unresolved decision, missing input, blocker, file:section pointer, or "none">
 
 ## Suggested skills
 - <skill name> — <invoke for what>
 
 ## Constraints
-- <binding rule, preference, or locked decision>
+- <binding user preference, project rule, locked decision, or ruled-out option>
 ```
 
-## Redaction — Before Anything Touches Disk
+## Redaction & Location
 
-Before writing the file → you MUST scan the material for secrets, credentials, API keys, tokens, connection strings, and PII, and redact each occurrence without exception.
+Handoff location — a `work-state` artifact resolved per `using-omnipowers` with fallback `.omnipowers/handoffs/YYYY-MM-DD-<purpose>.md` (`<purpose>` in kebab-case).
 
-## Location
-
-- Handoff location — the `work-state` location resolved per `using-omnipowers`, with fallback `.omnipowers/handoffs/YYYY-MM-DD-<purpose>.md`, where `<purpose>` is a short kebab-case slug.
-- Work is still in flight inside an isolated worktree → you MUST record the active worktree path and branch name in the handoff rather than merging unfinished work first.
-- The host already keeps live work-state documents → you MUST update them and write the handoff as a pointer to them: the current state, blockers, and next action stated once, in the host's documents, and referenced here.
-- After writing the handoff → you MUST report the file's path to the user.
-
-## Writing Rules
-
-- When writing the handoff → you MUST NOT reference the conversation itself ("as discussed above", "the approach we agreed on", "see my earlier message"); restate the substance or point to an artifact.
-
-## Rationalizations — Rejected
-
-| Excuse | Reality |
-|--------|---------|
-| "The next agent will figure out which skills to use" | The Suggested skills section is REQUIRED. |
+- Before writing the handoff file to disk → you MUST scan for and redact all secrets, credentials, API keys, tokens, connection strings, and PII.
+- Work remains unfinished inside an isolated worktree → you MUST record the active worktree path and branch name in the handoff rather than merging unfinished work first, and MUST report the handoff file path to the user after writing.

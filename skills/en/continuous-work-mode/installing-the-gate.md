@@ -1,24 +1,15 @@
 # Installing the Stop-Time Gate
 
-> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, MAY — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
+> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY, OPTIONAL — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
 
-## What to install
+## Stop-Time Gate Contract
 
-- The user started the mode → you MUST NOT ask for gate-installation authorization again.
-- You confirm the mode is armed → you MUST name the file you changed.
+- Arming continuous work mode → you MUST install the gate without asking for extra permission, MUST name the config file changed when confirming arming, and MUST NOT install a gate variant that blocks unconditionally.
+- Every host gate installation MUST run before the turn ends, block the stop on refusal, deliver printed findings back to the agent, and release repeated identical states without deadlocking.
 
-## The stop-time contract
+## Claude Code (`.claude/settings.local.json`)
 
-For every host mechanism, the installation MUST satisfy all four:
-
-- it runs when the agent is about to end its turn, not after;
-- its refusal signal (a non-zero exit or a structured continue decision) prevents the turn from ending;
-- the text the gate prints reaches the agent, not only a log;
-- an unclearable finding cannot block forever.
-
-- A gate variant blocks unconditionally → you MUST NOT install it.
-
-## Claude Code
+- Running in Claude Code → you MUST copy `checkpoint.sh` from this skill's directory to `.claude/hooks/checkpoint.sh` and merge the `Stop` hook entry below into `.claude/settings.local.json` without overwriting unrelated settings:
 
 ```json
 {
@@ -35,9 +26,11 @@ For every host mechanism, the installation MUST satisfy all four:
 }
 ```
 
-- The host offers a task-completion or subagent-stop event → you SHOULD register the same command there.
+- Registering `SubagentStop` in Claude Code → you MAY register the same command on `SubagentStop`; `checkpoint.sh --gate` claims session ownership only on parent `Stop` events so subagent exits do not hijack ownership.
 
-## Antigravity
+## Antigravity (`.agents/hooks.json`)
+
+- Running in Antigravity → you MUST copy `checkpoint.sh` from this skill's directory to `.agents/hooks/checkpoint.sh`, merge the `"continuous-work-mode"` entry below into `.agents/hooks.json` without modifying other keys, and MUST NOT end the round to ask the user to run `/goal`:
 
 ```json
 {
@@ -49,21 +42,7 @@ For every host mechanism, the installation MUST satisfy all four:
 }
 ```
 
-- Running in Antigravity → you MUST copy `checkpoint.sh` to `.agents/hooks/checkpoint.sh` and register the entry above in `.agents/hooks.json`, whether or not `/goal` is active.
-- `.agents/hooks.json` already exists → you MUST merge the `"continuous-work-mode"` key without modifying other keys.
-- Running in Antigravity → you MUST NOT end the round to ask the user to run `/goal`.
+## Hosts Without Stop Hooks & Removal
 
-## A host with no hook mechanism
-
-- No stop-time hook exists → you MUST NOT claim the mode is mechanized.
-
-## Removing the gate
-
-Gate removal — deleting the hook registration, the installed `checkpoint.sh`, and `.omnipowers/continuous-mode`, `.omnipowers/continuous-mode.owner`, and `.omnipowers/continuous-gate.last` from the workbench.
-
-Mode ending — delivery of the goal the mode was armed for, distinct from ending a single round.
-
-- The mode ends → you MUST remove the gate in the same step that deletes the sentinel.
-- Removing the hook registration leaves its config file empty → you MUST delete that config file and any empty hooks directory you created.
-- The gate is being removed → you MUST NOT ask for authorization.
-- The work the gate was installed for has ended → the gate MUST NOT outlive that work.
+- The host provides no stop-time hook mechanism → you MUST NOT claim the mode is mechanized; run `checkpoint.sh` manually before every round end.
+- Disarming the mode → you MUST remove the hook registration, the installed `checkpoint.sh`, and `.omnipowers/continuous-mode`, `.omnipowers/continuous-mode.owner`, and `.omnipowers/continuous-gate.last` in the same step without asking permission, MUST delete the hook config file and hooks directory if left empty, and MUST NOT let the gate outlive the mode.

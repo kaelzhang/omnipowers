@@ -1,78 +1,54 @@
 ---
 name: keeping-work-in-flight
-description: Use when launching background jobs or subagents, handling task returns, or running parallel work ("并行工作") — you MUST use host-tracked dispatches whose completion wakes you and count running work before reading reports
+description: Use when launching background jobs or subagents, handling task returns, or running parallel work ("work in parallel") — you MUST use host-tracked dispatches whose completion wakes you and count running work before acting on returns
 ---
 
 # Keeping Work In Flight
 
-> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, MAY — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
+> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY, OPTIONAL — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
 
 ## Iron Law
 
 ```
-DISPATCH BEFORE YOU READ — COUNT BEFORE YOU FINISH — ONLY A TRACKED CALL WAKES YOU
+DISPATCH UNBLOCKED WORK FIRST — COUNT BEFORE YOU FINISH — ONLY A TRACKED CALL WAKES YOU
 ```
 
 ## The Dispatch Block
 
-An agent, subagent, or background task returns, or a round is about to end → you MUST run these four steps in order before reading any report and before writing any part of your reply:
+An agent, subagent, or background task returns, or a round is about to end → before starting serial local work or writing your reply, you MUST execute these four steps in order:
 
-1. Count what is still running and what is queued.
-2. List every ownership scope that is idle and has queued work.
-3. Dispatch one tracked call per idle scope.
-4. Read the reports, judge, and write.
+1. Count what is still running and inspect any wakeup-delivered status needed to identify newly unblocked work.
+2. List every idle ownership scope with already-unblocked queued work (or, when the queue is empty and further work remains, check whether the next work splits into independent concurrent scopes).
+3. Dispatch one host-tracked call per unblocked idle scope.
+4. Read full reports in depth, run serial local work, or write your reply.
 
-Nothing is queued and further work remains → before calling the round finished, you MUST check whether what you are about to do next splits into pieces that could run at once; when the task is complete, proceed directly to wrap-up.
+- Checking whether work splits into concurrent pieces or dispatching idle scopes → read `@fanning-out.md` and apply it.
 
-Independence test — `@fanning-out.md`, applicable when checking whether the next work splits into concurrent pieces.
+## Tracked Dispatches — One Call Per Scope
 
-## Launch it in the tracked form
+- Starting work that outlives the call launching it → you MUST launch it in the form the host tracks as active work and whose completion wakes you, and MUST NOT background-and-poll, schedule a check-in timer, wait on a PID, or treat an untracked process as dispatched.
+- Dispatching N concurrent units of work → you MUST issue N separate tracked calls, and MUST NOT background N processes inside one shell loop.
+- Waiting on a task's result → that task MUST be the tracked call itself rather than a wrapper that exits early; starting a long-lived daemon with no completion result to await → it MUST outlive the shell that started it.
+- Choosing a background form, closing a delegated run's stdin, or ending a process → read `@dispatch-mechanics.md` and apply it.
+- Launching `codex exec` from a Claude Code agent → read `@codex-from-claude-code.md` and apply it.
 
-- You are about to start work that outlives the call starting it → you MUST launch it in the form the host lists as active work and whose completion re-invokes you.
-- A tracked form exists → you MUST NOT background the work and poll it, and you MUST NOT schedule a wake-up to check on it.
-- You cannot say where the host lists this work as running → you MUST NOT treat "it is running somewhere" as dispatched.
-- A dispatch is tracked → you MUST NOT wait on it, by a PID wait, a poll loop, a sleep-and-check, or any other means.
+## Continuation
 
-## One tracked call per scope
-
-- Dispatching N units of work → you MUST issue N separate tracked calls.
-- A shell loop backgrounds N processes inside one call → you MUST NOT use it.
-- You need the task's result → that task MUST be the tracked call itself.
-- You need only that a process stays alive, with no result to wait for → it MUST outlive the shell that started it.
-- A form reports completion within seconds while its process runs on → you MUST NOT use it.
-
-- Choosing a background form, closing a delegated run's stdin, polling one, or ending one → read `@dispatch-mechanics.md` and apply it.
-- You are a Claude Code agent about to launch a `codex exec` run → read `@codex-from-claude-code.md` and apply it.
-
-## Before You Dispatch
-
-The block found an idle scope with queued work → read `@fanning-out.md` and apply it: every candidate MUST pass its independence precondition, and each dispatch MUST carry what it specifies, including when the host has no subagents.
-
-## Continuation — work that outlives the round
-
-Continuation carries an objective the user has already approved → you MUST NOT use it to proceed past a decision the user owns.
+- Further approved work remains beyond the current round → you MUST use the host's declared `continuation` mechanism; when no `continuation` mechanism is declared, you MUST record the next action in the host's `work-state` and end the round stated.
+- Continuation carries out an objective the user already approved → you MUST NOT use it to proceed past a decision the user owns.
 
 ## Heartbeat
 
-- You MAY install a periodic report that states only: how many tasks are running, which scopes are idle, the last commit, and the number of unpushed commits.
-- A periodic report is installed → that report MUST NOT edit, commit, dispatch, or change any state.
-- A heartbeat catches idling after the fact → you MUST NOT treat it as replacing the Dispatch Block.
+- Installing a periodic status heartbeat → you MAY report only running task count, idle scopes, last commit, and unpushed commit count.
+- A periodic heartbeat is installed → it MUST NOT edit, commit, dispatch, or mutate state, and you MUST NOT treat it as replacing the Dispatch Block.
 
-## Red Flags — STOP if you catch yourself thinking
+## Red Flags — STOP
 
-| Thought | What to do instead |
+| Thought | Command |
 | --- | --- |
-| "I'll read this report first, then see what else to start." | Run the Dispatch Block first. |
-| "A loop is quicker than six separate calls." | Issue six tracked calls. |
-| "I'll kick this build off in the background and check on it later." | Launch it in the tracked form. |
-| "I'll schedule a wake-up to see whether it finished." | Relaunch it tracked. |
-| "It's one long command, not parallel work — this doesn't apply." | Choose the tracked form per dispatch. |
-| "Launched it tracked, now I'll wait on the PID until it finishes." | Launch and move on. |
-| "The subagents are tracked; my own background script is different." | Launch your own script in the tracked form. |
-| "It's quicker to just work through these one at a time." | Split first, then dispatch. |
-| "Nothing is running, but I'm nearly done anyway." | Dispatch, then finish. |
-| "I'll wait for this agent to come back." | Dispatch every idle scope, then read what returned. |
-| "These two tasks barely overlap." | Do not parallelize them. |
-| "That directory belongs to another owner, but it's a tiny change." | Route it to its owner. |
-| "I'll note the next step in my reply." | Write it into the host's work-state. |
-| "The heartbeat will catch it if I stall." | Run the block. |
+| "I'll read this full report and work locally first, then see what else to launch." | Count running work and dispatch already-unblocked idle scopes first. |
+| "A shell loop backgrounding six jobs is quicker than six calls." | Issue six separate host-tracked calls. |
+| "I'll background this build or schedule a timer to check whether it finished." | Launch it in the host-tracked form whose completion wakes you. |
+| "These two tasks barely overlap." | Do not parallelize overlapping file or package scopes. |
+| "I'll note the next step in my chat reply." | Use the host's `continuation` mechanism, or record it in `work-state`. |
+| "The periodic heartbeat will catch it if I stall." | Run the Dispatch Block on every return and before ending a round. |

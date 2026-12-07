@@ -24,9 +24,11 @@ assert_contains "$wp_zh" '将全量回归测试、代码评审和提交推迟到
 cw_en="$(skill_md committing-work en)"
 cw_zh="$(skill_md committing-work zh-CN)"
 assert_contains "$cw_en" 'MUST NOT create intermediate micro-commits' "en committing-work forbids micro-commits"
+assert_contains "$cw_en" 'MUST NOT run `git push`' "en committing-work forbids unrequested git push"
 assert_contains "$cw_en" 'keep commits local' "en committing-work keeps commits local by default"
 assert_contains "$cw_en" 'MAY use `git add -p`' "en committing-work permits git add -p"
 assert_contains "$cw_zh" 'MUST NOT 在每次小幅编辑后创建中间碎片提交' "zh-CN committing-work forbids micro-commits"
+assert_contains "$cw_zh" 'MUST NOT 运行 `git push`' "zh-CN committing-work forbids unrequested git push"
 assert_contains "$cw_zh" '将提交保留在本地' "zh-CN committing-work keeps commits local by default"
 assert_contains "$cw_zh" 'MAY 使用 `git add -p`' "zh-CN committing-work permits git add -p"
 

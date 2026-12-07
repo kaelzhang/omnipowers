@@ -13,7 +13,7 @@ applies a skill at runtime, see `skills/en/using-omnipowers/SKILL.md`.
 - `skills/<locale>/<name>/SKILL.md` — one self-contained skill per directory; the
   frontmatter `name` MUST match the directory name. `<locale>` is `en` or `zh-CN`.
 - `skills/<locale>/<name>/*.md` — supporting files for that skill, included from its
-  `SKILL.md` by same-directory reference only (e.g. `@testing-anti-patterns.md`).
+  `SKILL.md` by same-directory reference only (such as `@testing-anti-patterns.md`).
 - `README.md`, `README.zh-CN.md` — what the collection is and how to install it.
 - `Makefile`, `scripts/` — install / dev tooling.
 - `FITNESS.md` — the periodic skill-fitness review: measurements and keep/simplify/merge/retire rules.
@@ -31,8 +31,8 @@ applies a skill at runtime, see `skills/en/using-omnipowers/SKILL.md`.
   ledger, a project or global memory, or any other agent-side store.
 - Working in this repository → an agent MUST NOT write a project or global
   memory.
-- The user's current choice of subagent tool or model (e.g. 「新的 sub agent 都用
-  Codex」) → it MUST NOT be written into a skill.
+- The user's current choice of subagent tool or model (such as "use Codex for
+  new subagents") → it MUST NOT be written into a skill.
 
 ## Skill authoring standard
 
@@ -42,7 +42,7 @@ applies a skill at runtime, see `skills/en/using-omnipowers/SKILL.md`.
 
 ### Skills are normative, not advisory
 
-- The majority of a skill's content MUST be hard requirements, not suggestions.
+- Normative statements MUST use BCP 14 keywords calibrated to fragility and failure mode (`MUST` / `MUST NOT` for fragile single-answer rules; `SHOULD` / `MAY` where judgment varies), never advisory prose.
 - A firm rule written as mild or balanced prose is a defect.
 - **Scope of a skill** — a skill constrains the **process** the agent runs, never the **output** it produces. A divergent skill (brainstorming, prototyping) is one whose output varies by design.
 
@@ -78,7 +78,7 @@ A skill states rules. Every sentence in a skill MUST be exactly one of:
 2. **A definition** a rule depends on — `<term> — <meaning>`, stated once.
 3. **A template** the reader reproduces exactly.
 
-Headings, the BCP 14 note, red-flag tables of `<thought> | <command>`, and conditional pointers of the form `<condition> → read @<file>.md and apply it` are structure, not sentences. A conditional pointer MUST keep that form.
+Headings, the BCP 14 note, red-flag tables of `<thought> | <command>`, and conditional pointers of the form `<condition> → read \`@<file>\` and apply it` are structure, not sentences. A conditional pointer MUST keep that form and wrap `@<file>` in backticks.
 
 - Every other sentence MUST be deleted: why a rule exists, what follows from breaking it, how it was found, examples, scenarios, emphasis, restatement.
 - A condition MUST be checkable: a number, a named event, or a named state. "Large", "a few", "genuinely", "where appropriate" MUST NOT appear in a condition.
@@ -93,8 +93,7 @@ Rewriting into this style changes wording, never force:
 
 ### BCP 14 keyword convention
 
-Every skill MUST express normative force with the BCP 14 keywords, and MUST carry
-a one-line BCP 14 interpretation note.
+Every skill file MUST express normative force with the BCP 14 keywords, and in `en` MUST carry the exact one-line BCP 14 interpretation note: `> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY, OPTIONAL — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.`
 
 ### The exception pattern — one auditable escape
 
@@ -112,7 +111,7 @@ Each skill MUST stand alone: it depends on nothing outside its own directory —
 - **Inline in `SKILL.md`** — content the agent needs on every invocation: the rules, the Iron Law, the core workflow, the triggers, and the red-flag conditions. Load-bearing discipline MUST stay inline and MUST NOT be hidden behind a reference an agent could skip.
 - **Supporting file** — content needed only in a specific sub-case, or heavy reference: a technique used in a minority of runs, a large lookup table, a reusable script, a table that elaborates a red-flag condition already stated inline. It is reached by a conditional pointer at the point it applies.
 - A block over 100 lines, or one needed in a minority of the skill's invocations, SHOULD be a supporting file.
-- **Conditional pointer** — `<condition> → read @<file>.md and apply it`. A pointer without a condition is a defect.
+- **Conditional pointer** — `<condition> → read \`@<file>\` and apply it`. A pointer without a condition or outside backticks is a defect.
 - **Disclosure failure** — a supporting file that is never loaded; it is a defect of its pointer, not of its placement.
 
 ### Portable at runtime
@@ -146,7 +145,7 @@ fallback path, and points at that skill for the rest. The ladder:
 
 1. a location the user states in this session;
 2. the host's `Omnipowers` declaration — a section by that name in the host's
-   `AGENTS.md` / `CLAUDE.md`, or in a document that file points to — using the
+   `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`, or in a document that file points to — using the
    row for this artifact's role;
 3. where the host already keeps documents of that role, when that is unambiguous;
 4. the fallback the skill states.
@@ -179,7 +178,7 @@ agents already load — never a new config file, never a machine-readable format
 
 Every row is OPTIONAL, and a host that declares nothing gets the fallbacks.
 
-**The three policy axes** bind the same way, and a declared axis MUST override a
+**The four policy axes** bind the same way, and a declared axis MUST override a
 skill's own default:
 
 - **write-authority** — the user's approval of an artifact's *content* is not by
@@ -222,7 +221,7 @@ durable role or deleted when the work finishes.
 - The BCP 14 note MUST read: `> 本文中全大写的规范关键词 MUST、MUST NOT、REQUIRED、SHALL、SHALL NOT、SHOULD、SHOULD NOT、RECOMMENDED、MAY、OPTIONAL 按 BCP 14（RFC 2119、RFC 8174）解释，且仅在全大写时具有规范含义。`
 - Each Chinese sentence MUST sit on one source line; a line break MUST NOT fall between two CJK characters.
 - Code blocks, commands, paths, identifiers, quoted program output, and file and skill names MUST stay as in `en`. Templates the reader reproduces MUST be translated, except their code.
-- A `description` MUST be Chinese, and MUST keep the Chinese trigger words and the English technical terms of the `en` description.
+- A `description` in `zh-CN` MUST be Chinese and keep Chinese trigger words plus English technical terms; an `en` `description` MUST be English only with English trigger words (no CJK characters).
 - The text MUST read as written by a native speaker: no 该/其/之 officialese, no nominalized chains, no passive voice where an active subject exists.
 - A term in the glossary below MUST be translated as listed.
 

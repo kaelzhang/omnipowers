@@ -31,9 +31,11 @@ move HEAD on this checkout.
 ## Two Independent Axes (never trade off or re-rank across axes)
 1. Spec Conformance: MISSING, UNREQUESTED, or WRONG behavior (quote the
    violated requirement for each finding).
-2. Code Quality (apply code-smells.md alongside this brief): separation of
-   concerns, invariants & error handling, concurrency/resource safety,
-   performance, backward compatibility, and behavioral test coverage. Skip
+2. Code Quality: separation of concerns, invariants & error handling,
+   concurrency/resource safety, performance, backward compatibility,
+   behavioral test coverage, and code smells (duplication, long
+   functions/parameter lists, feature envy, primitive obsession, shotgun
+   surgery, speculative generality, tight coupling, dead code). Skip
    anything deterministic linters/formatters/typecheckers already enforce.
 
 ## Output Format (concise)

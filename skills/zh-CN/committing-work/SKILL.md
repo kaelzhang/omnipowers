@@ -17,8 +17,7 @@ description: 在暂存或提交更改（“commit”、“git commit”、“提
 
 - 多步实现或调试仍在进行中时 → 你 MUST NOT 在每次小幅编辑后创建中间碎片提交。
 - 一个完整自洽的里程碑已完成并验证，或用户要求提交时 → 你 MUST 按本技能组织提交；宿主声明了 `vcs` 策略时服从宿主策略。
-- 向远端推送（`git push`）时 → 仅在用户明确要求推送、宿主声明的 `vcs` 策略要求推送，或 `finishing-a-development-branch` 合入跟踪远端的目标分支时，你才 MUST 执行推送。
-- 上述推送条件均不成立时 → 你 MUST 将提交保留在本地，并说明本地已完成哪些提交。
+- 除非用户明确要求推送、宿主声明的 `vcs` 策略要求推送，或 `finishing-a-development-branch` 按宿主已声明的 PR 流程推送特性分支以创建 PR → 否则你 MUST NOT 运行 `git push`，且你 MUST 将提交保留在本地并报告本地提交。
 
 ## 1. 完整提交单元与显式暂存
 
@@ -38,14 +37,14 @@ description: 在暂存或提交更改（“commit”、“git commit”、“提
 
 ## 3. 显式 Pathspec 与独立提交说明
 
-- 结束正在进行的 merge、rebase、cherry-pick 或 revert 且 Git 拒绝接受 pathspec 时 → 读 @mid-operation-commit.md 并照做。
-- 不属于上述操作中途情形时 → `git commit`（含改动文件内容的 `--amend`）MUST 在 `--` 后列出显式路径，且读完暂存 diff 到完成提交之间不编辑这些路径：
+- 结束正在进行的 merge、rebase、cherry-pick 或 revert 且 Git 拒绝接受 pathspec 时 → 读 `@mid-operation-commit.md` 并照做。
+- 不属于上述操作中途情形时 → `git commit`（含改动文件内容的 `--amend`）MUST 在 `--` 后列出显式路径，且从读完暂存 diff 到完成提交不编辑这些路径：
 
 ```bash
 git commit -m "<subject>" -- path/to/file path/to/other
 ```
 
-- 用户指令、`vcs` 策略、贡献指南与近期 `git log` 均未提供提交说明格式时 → 读 @message-convention.md 并照做。
+- 用户指令、`vcs` 策略、贡献指南与近期 `git log` 均未提供提交说明格式时 → 读 `@message-convention.md` 并照做。
 - 编写任何提交说明时 → 标题与正文 MUST 独立成文而不依赖聊天历史，且破坏性变更 MUST 带有宿主的破坏性变更标记（或 `!` / `BREAKING CHANGE:`）。
 - 编写任何提交说明时 → 你 MUST NOT 为任何模型、agent、助手、CLI 或 harness 署名（包括 `Co-Authored-By:` 或 `Generated-by:` 的任何变体），并在发布前移除或用 amend 删掉运行时默认追加的此类尾注。
 

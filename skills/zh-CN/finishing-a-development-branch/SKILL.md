@@ -29,11 +29,11 @@ description: 在特性分支或 worktree 已完成验证并准备落地（“回
 2. **清空工作台：** 将 `.omnipowers/`（或宿主工作台）中在分支结束后仍需长期保留的结论迁入持久 `design-docs`，随后删除本次工作的进行中临时产物。
 3. **合流（本地合并或按宿主 PR 流程）：**
    - 宿主声明了 PR 流程时 → 你 MUST 直接推送分支并开 PR（不询问用户），在 PR 尚未合并期间保留对应的 worktree 与分支。
-   - 宿主未声明 PR 流程时 → 你 MUST 先 `cd` 到目标检出目录（不动其中他人的未提交修改；处于游离 `HEAD` 时先建分支），按宿主历史惯例合并 `<feature-branch>`（冲突按 `resolving-merge-conflicts` 解决，绝不 `--abort`）。
+   - 宿主未声明 PR 流程时 → 你 MUST 先 `cd` 到目标检出目录（不动目录内他人的未提交修改；处于游离 `HEAD` 时先建分支），按宿主历史惯例合并 `<feature-branch>`（冲突按 `resolving-merge-conflicts` 解决，绝不 `--abort`）。
 4. **相同代码树免除重复全量测试：**
    - 合并后目标分支的 `git rev-parse HEAD^{tree}` 与已验证的 `<feature-branch>^{tree}` 完全一致（快进合并）时 → 有效证据继续成立，你 MUST NOT 重复运行第二遍完整性闸门。
    - 合并产生了新的三方合并代码树时 → 在移除任何 worktree 或分支前，你 MUST 在合并后的代码树上运行通过完整性闸门。
-5. **按需发布推送：** 仅在满足 `committing-work` 推送条件（用户明确要求、宿主 `vcs` 策略声明或跟踪远端发布流）时推送目标分支；遇到未声明的分支保护拒绝时按 `confirming-with-the-user` 报告阻塞项。
+5. **按需发布推送：** 仅在用户明确要求推送或宿主声明的 `vcs` 策略要求推送时（按 `committing-work`）推送目标分支；遇到未声明的分支保护拒绝时按 `confirming-with-the-user` 报告阻塞项。
 6. **安全移除已合并的 worktree：** 在目标检出目录中，对位于 worktree 目录（`.worktrees/`、`worktrees/` 或宿主指定目录）内、拥有自身提交、已是 `<target-branch>` 祖先、`git status --porcelain` 为空且无活跃进程的每个 worktree 执行：
 
 ```bash

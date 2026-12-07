@@ -1,6 +1,6 @@
 ---
 name: code-auditing
-description: Use when a completed milestone is about to merge, open a pull request, or ship, or when the user asks for a code review or audit ("代码评审", "审计") — you MUST run an independent evidence-backed review, and you MUST NOT trigger full reviews on intermediate subtasks
+description: Use when a completed milestone is about to merge, open a pull request, or ship, or when the user asks for a code review or audit ("code review", "audit") — you MUST run an independent evidence-backed review, and you MUST NOT trigger full reviews on intermediate subtasks
 ---
 
 # Code Auditing
@@ -27,18 +27,21 @@ Audit report — a `records` artifact resolved per `using-omnipowers` with fallb
 
 ## 1. Route and Scope
 
-- Running a checkpoint review → you MUST scope the diff to the whole milestone rather than `HEAD~1`:
+- Before computing `BASE_SHA..HEAD_SHA` for a checkpoint review → you MUST inspect `git status --porcelain`; when milestone changes sit uncommitted in the working tree or `BASE_SHA == HEAD_SHA`, you MUST commit the verified milestone under `committing-work` first (or explicitly include the working-tree diff `git diff {BASE_SHA}` when the user asked for a pre-commit review) rather than reviewing an empty `{BASE_SHA}..{HEAD_SHA}` range.
+- Running a checkpoint review on committed milestone history → you MUST scope the diff to the whole milestone rather than `HEAD~1`:
 
 ```bash
+git status --porcelain
 BASE_SHA=$(git merge-base HEAD <target-branch>)
 HEAD_SHA=$(git rev-parse HEAD)
 ```
 
-- Running a checkpoint review → read @reviewer-brief.md and apply it.
+- Running a checkpoint review → read `@reviewer-brief.md` and apply it.
 - Subagents are available for a checkpoint review → you MUST dispatch one read-only reviewer subagent with `{DESCRIPTION}`, `{PLAN_OR_REQUIREMENTS}`, `{BASE_SHA}`, and `{HEAD_SHA}` filled in.
 - No subagents are available → you MUST run a separate read-only cold pass over the full `BASE_SHA..HEAD_SHA` diff before fixing anything.
 - Running a standards audit when the host already publishes a `standards` checklist → you MUST audit against that checklist without rewriting it.
-- Running a standards audit when the host has no `standards` checklist and the user did not ask to author one → read @code-smells.md and apply it directly without generating a multi-round checklist first.
+- Running a standards audit when the host has no `standards` checklist and the user did not ask to author one → read `@code-smells.md` and apply it.
+- Running a standards audit when the user did not ask to author a durable checklist → you MUST NOT generate a multi-round project checklist before auditing.
 - The user explicitly asks to create a durable project audit checklist → you MUST draft one grounded in the codebase, confirm it under `confirming-with-the-user`, and save it to the resolved `standards` path.
 
 ## 2. Rigor & Severity

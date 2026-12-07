@@ -1,6 +1,6 @@
 ---
 name: writing-plans
-description: Use when asked to write an implementation plan ("write a plan", "plan this out"), decomposing a multi-module build, or executing a written plan file — you MUST lock exact paths, module contracts, and acceptance checks with zero placeholders
+description: Use when asked to write an implementation plan ("write a plan", "implementation plan", "plan this out"), decomposing a multi-module build, or executing a written plan file — you MUST lock exact paths, module contracts, and acceptance checks with zero placeholders
 ---
 
 # Writing Plans
@@ -11,6 +11,7 @@ description: Use when asked to write an implementation plan ("write a plan", "pl
 
 Plan — a `work-state` artifact resolved per `using-omnipowers` with fallback `.omnipowers/plans/YYYY-MM-DD-<feature-name>.md`.
 
+- `refactoring-architecture` is active → you MUST follow `refactoring-architecture` for the refactoring blueprint and execution phases instead of this skill.
 - The work fits one cohesive module in the current round and the user did not ask for a plan file → you MUST NOT create a plan file; state the target paths and verification inline and build directly.
 - The work spans multiple modules, fans out in parallel, or the user asks for a plan → you MUST write the plan before editing production code, reusing the host's existing plan document when one exists.
 - The spec covers multiple unrelated subsystems → you MUST split it into one self-contained plan per subsystem and state the split to the user.
@@ -25,8 +26,8 @@ LOCK EXACT PATHS, MODULE CONTRACTS, AND ACCEPTANCE CHECKS — NEVER PRE-WRITE FU
 - Writing each task → it MUST declare `Blocked by:` (task numbers or `none`), exact `Create` / `Modify` / `Test` paths, exact `Consumes` and `Produces` signatures and invariants, concrete acceptance behaviors, and the host's scoped verification command.
 - Writing a plan → you MUST NOT leave placeholders ("TBD", "TODO", "add validation", vague paths, or undefined cross-task types), and you MUST NOT pre-write full implementation function bodies or duplicate boilerplate across tasks.
 - You cannot state an exact signature, path, or command → you MUST inspect the codebase to resolve the unknown before saving the plan.
-- External callers cannot upgrade atomically and old and new public forms have to coexist across staged releases → read @wide-refactors.md and apply it.
-- All call sites live inside the repository and can change in one milestone → you MUST NOT load @wide-refactors.md.
+- External callers cannot upgrade atomically and old and new public forms have to coexist across staged releases → read `@wide-refactors.md` and apply it.
+- All call sites live inside the repository and can change in one milestone → you MUST NOT load the staged-coexistence refactor guide.
 
 ## Plan Template
 
