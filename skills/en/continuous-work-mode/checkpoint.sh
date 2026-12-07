@@ -84,16 +84,38 @@ gate_allow() {
   exit 0
 }
 
-# Hosts do not all document the hook's working directory; the installed script
-# lives inside the project, so its own location is the fallback.
-ROOT=$(git rev-parse --show-toplevel 2>/dev/null) \
-  || ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null) \
-  || { [ "$MODE" = gate ] && gate_allow || exit 0; }
+# Hosts do not all document the hook's working directory; an installed project
+# hook copy (.agents/hooks/checkpoint.sh or .claude/hooks/checkpoint.sh) may use
+# its own location as fallback, whereas a skill-directory symlink/copy MUST NOT
+# resolve back into the omnipowers repository when invoked outside Git.
+SCRIPT_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd -P || true)
+IS_SKILL_SOURCE=0
+case "$SCRIPT_DIR" in
+  ""|*/skills/*/continuous-work-mode|*/skills/continuous-work-mode) IS_SKILL_SOURCE=1 ;;
+esac
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null || true)
+if [ -z "$ROOT" ] && [ -f "$PWD/.omnipowers/continuous-mode" ]; then
+  ROOT="$PWD"
+fi
+if [ -z "$ROOT" ] && [ "$IS_SKILL_SOURCE" = 0 ]; then
+  ROOT=$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)
+  if [ -z "$ROOT" ]; then
+    HOOK_PARENT=$(cd "$SCRIPT_DIR/../.." 2>/dev/null && pwd -P || true)
+    if [ -n "$HOOK_PARENT" ] && [ -f "$HOOK_PARENT/.omnipowers/continuous-mode" ]; then
+      ROOT="$HOOK_PARENT"
+    fi
+  fi
+fi
+[ -n "$ROOT" ] || { [ "$MODE" = gate ] && gate_allow || exit 0; }
 WORK_ROOT="$ROOT"
 if [ ! -f "$ROOT/.omnipowers/continuous-mode" ]; then
-  COMMON_ROOT=$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd -P || true)
-  if [ -n "${COMMON_ROOT:-}" ] && [ -f "$COMMON_ROOT/.omnipowers/continuous-mode" ]; then
-    ROOT="$COMMON_ROOT"
+  GIT_COMMON_DIR=$(git -C "$ROOT" rev-parse --git-common-dir 2>/dev/null || true)
+  if [ -n "$GIT_COMMON_DIR" ]; then
+    COMMON_ROOT=$(cd "$ROOT" && cd "$GIT_COMMON_DIR/.." 2>/dev/null && pwd -P || true)
+    if [ -n "${COMMON_ROOT:-}" ] && [ -f "$COMMON_ROOT/.omnipowers/continuous-mode" ]; then
+      ROOT="$COMMON_ROOT"
+    fi
   fi
 fi
 
@@ -125,6 +147,25 @@ compute_digest() {
   fi
   [ -n "$h" ] || return 1
   printf '%s' "$h"
+}
+
+hash_file() {
+  local f="$1" h=""
+  [ -f "$f" ] || return 0
+  if command -v git >/dev/null 2>&1; then
+    h=$(git hash-object --stdin < "$f" 2>/dev/null || true)
+  fi
+  if [ -z "$h" ] && command -v shasum >/dev/null 2>&1; then
+    h=$(shasum "$f" 2>/dev/null | awk '{print $1}')
+  fi
+  if [ -z "$h" ] && command -v sha1sum >/dev/null 2>&1; then
+    h=$(sha1sum "$f" 2>/dev/null | awk '{print $1}')
+  fi
+  if [ -z "$h" ] && command -v cksum >/dev/null 2>&1; then
+    h=$(cksum "$f" 2>/dev/null | awk '{print $1 "-" $2}')
+  fi
+  [ -n "$h" ] && printf '%s\n' "$h"
+  return 0
 }
 
 if [ "$IS_SUBAGENT_STOP" = 1 ]; then
@@ -494,11 +535,11 @@ if [ "$MODE" = report ]; then report; exit 0; fi
 
 state_payload="$(
   printf '%s\n' "${FINDINGS[@]}"
-  [ -f "$SENTINEL" ] && { git hash-object "$SENTINEL" 2>/dev/null || true; }
+  [ -f "$SENTINEL" ] && hash_file "$SENTINEL"
   for d in ${DEFECTS[@]+"${DEFECTS[@]}"}; do
-    if [ -f "$WORK_ROOT/$d" ]; then git hash-object "$WORK_ROOT/$d" 2>/dev/null || true
-    elif [ -f "$ROOT/$d" ]; then git hash-object "$ROOT/$d" 2>/dev/null || true
-    elif [ -f "$d" ]; then git hash-object "$d" 2>/dev/null || true
+    if [ -f "$WORK_ROOT/$d" ]; then hash_file "$WORK_ROOT/$d"
+    elif [ -f "$ROOT/$d" ]; then hash_file "$ROOT/$d"
+    elif [ -f "$d" ]; then hash_file "$d"
     fi
   done
   for repo in "${REPOS[@]}"; do

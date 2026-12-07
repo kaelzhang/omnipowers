@@ -886,4 +886,12 @@ mkdir -p "$FAKE_GIT_DIR"
 make_opt_cmd="$(make -C "$OMNIPOWERS_ROOT" --no-print-directory -n optimize SKILLS=all BACKEND=claude LOCALE=zh-CN)"
 assert_contains "$make_opt_cmd" "--locale 'zh-CN'.*--skill 'all'.*--backend 'claude'" "Makefile optimize forwards SKILLS=all and LOCALE=zh-CN"
 
+# Pass-7 regression: caller ~/.gitconfig with commit.gpgsign=true and broken gpg.program does not break temp-repo tests
+GPG_HOME="$TMP_DIR/poison_gpg_home"
+mkdir -p "$GPG_HOME"
+printf '[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /nonexistent/broken-gpg\n' > "$GPG_HOME/.gitconfig"
+(cd "$OMNIPOWERS_ROOT" && HOME="$GPG_HOME" bash ./tests/test-continuous-work-mode.sh >/dev/null 2>&1) \
+  && ok "test-continuous-work-mode.sh isolates temp repos from caller ~/.gitconfig commit.gpgsign=true" \
+  || bad "test-continuous-work-mode.sh failed under caller commit.gpgsign=true"
+
 summary

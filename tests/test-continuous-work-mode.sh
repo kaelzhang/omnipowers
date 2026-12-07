@@ -8,6 +8,8 @@ echo "== continuous-work-mode =="
 CKPT="$OMNIPOWERS_ROOT/skills/en/continuous-work-mode/checkpoint.sh"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
+export HOME="$TMP_DIR/home" XDG_CONFIG_HOME="$TMP_DIR/xdg" GIT_CONFIG_NOSYSTEM=1
+mkdir -p "$HOME" "$XDG_CONFIG_HOME"
 
 REMOTE="$TMP_DIR/remote.git"
 REPO="$TMP_DIR/repo"
@@ -296,5 +298,24 @@ printf 'x = 2\n' > "$REPO/zzz_untracked.py"
 out_l2="$(cd "$REPO" && printf '{"conversationId":"c-head","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
 assert_contains "$out_l2" '"decision":[[:space:]]*"continue"' "stop #2 re-blocks when untracked file after dangling symlink changes"
 rm -f "$REPO/aaa_dangling_link" "$REPO/zzz_untracked.py"
+
+# 18. Global skill symlink invoked from a non-Git directory NEVER leaks back into omnipowers repo (Pass-7 I-1)
+NONGIT_DIR="$TMP_DIR/non_git_workspace"
+GLOBAL_SKILLS="$TMP_DIR/global_skills"
+mkdir -p "$NONGIT_DIR" "$GLOBAL_SKILLS"
+ln -s "$OMNIPOWERS_ROOT/skills/zh-CN/continuous-work-mode" "$GLOBAL_SKILLS/continuous-work-mode"
+out_ng_rep="$(cd "$NONGIT_DIR" && bash "$GLOBAL_SKILLS/continuous-work-mode/checkpoint.sh")"
+[ -z "$out_ng_rep" ] \
+  && ok "global skill symlink invoked in disarmed non-Git directory does not leak omnipowers repo state" \
+  || bad "global skill symlink leaked repo state in non-Git dir: $out_ng_rep"
+out_ng_gate="$(cd "$NONGIT_DIR" && printf '{"conversationId":"c-ng","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$GLOBAL_SKILLS/continuous-work-mode/checkpoint.sh" --gate)"
+[ "$out_ng_gate" = '{"decision":"stop"}' ] \
+  && ok "global skill symlink --gate in disarmed non-Git directory allows stop without touching omnipowers repo" \
+  || bad "global skill symlink --gate leaked repo state in non-Git dir: $out_ng_gate"
+
+mkdir -p "$NONGIT_DIR/.omnipowers"
+printf 'goal=non-git goal\n- [ ] non-git task\n' > "$NONGIT_DIR/.omnipowers/continuous-mode"
+out_ng_armed="$(cd "$NONGIT_DIR" && bash "$GLOBAL_SKILLS/continuous-work-mode/checkpoint.sh")"
+assert_contains "$out_ng_armed" "unmet: non-git task" "armed non-Git project directory reports its own sentinel via global skill symlink"
 
 summary
