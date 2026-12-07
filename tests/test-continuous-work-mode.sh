@@ -7,7 +7,7 @@ echo "== continuous-work-mode =="
 
 CKPT="$OMNIPOWERS_ROOT/skills/en/continuous-work-mode/checkpoint.sh"
 TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
+trap 'chmod -R u+w "$TMP_DIR" 2>/dev/null || true; rm -rf "$TMP_DIR"' EXIT
 export HOME="$TMP_DIR/home" XDG_CONFIG_HOME="$TMP_DIR/xdg" GIT_CONFIG_NOSYSTEM=1
 mkdir -p "$HOME" "$XDG_CONFIG_HOME"
 
@@ -364,5 +364,19 @@ printf 'scratch_dirty\n' > "$REPO/dirty_disarmed.txt"
 rep_disarmed="$(cd "$REPO" && bash "$CKPT")"
 assert_not_contains "$rep_disarmed" "Every acceptance item is checked" "disarmed repo report omits misleading 'Every acceptance item is checked' footer"
 rm -f "$REPO/dirty_disarmed.txt"
+
+# 21. Read-only .omnipowers fail-opens cleanly when $MARKER cannot be persisted instead of deadlocking (Pass-10 M-1)
+if [ "$(id -u 2>/dev/null || echo 1)" != "0" ]; then
+  mkdir -p "$REPO/.omnipowers"
+  printf 'goal=ro goal\n- [ ] ro open item\n' > "$REPO/.omnipowers/continuous-mode"
+  printf 'c-ro' > "$REPO/.omnipowers/continuous-mode.owner"
+  chmod 555 "$REPO/.omnipowers"
+  out_ro="$(cd "$REPO" && printf '{"conversationId":"c-ro","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+  chmod 755 "$REPO/.omnipowers"
+  [ "$out_ro" = '{"decision":"stop"}' ] \
+    && ok "read-only .omnipowers fail-opens cleanly when marker cannot be written" \
+    || bad "read-only .omnipowers blocked without persisting marker: $out_ro"
+  rm -rf "$REPO/.omnipowers"
+fi
 
 summary

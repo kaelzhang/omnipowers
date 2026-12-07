@@ -215,11 +215,10 @@ fi
 block_once() {
   [ -n "${1:-}" ] || return 1
   if [ -f "$MARKER" ] && [ "$(cat "$MARKER" 2>/dev/null)" = "$1" ]; then
-    rm -f "$MARKER"
+    rm -f "$MARKER" 2>/dev/null || true
     return 1
   fi
-  mkdir -p "$(dirname "$MARKER")" && printf '%s' "$1" > "$MARKER"
-  return 0
+  { mkdir -p "$(dirname "$MARKER")" && printf '%s' "$1" > "$MARKER"; } 2>/dev/null
 }
 
 trim() {
