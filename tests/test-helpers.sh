@@ -7,10 +7,13 @@
 # tests gated behind --integration.
 set -uo pipefail
 unset CDPATH
-while IFS= read -r _gv; do
-  [ -n "$_gv" ] && unset "$_gv"
-done < <(git rev-parse --local-env-vars 2>/dev/null || true)
-unset _gv
+_git_local_vars="$(git rev-parse --local-env-vars 2>/dev/null || true)"
+if [ -n "$_git_local_vars" ]; then
+  while IFS= read -r _gv; do
+    [ -n "$_gv" ] && unset "$_gv"
+  done <<< "$_git_local_vars"
+fi
+unset _git_local_vars _gv
 
 OMNIPOWERS_ROOT="${OMNIPOWERS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 PASS=0; FAIL=0

@@ -114,7 +114,7 @@ available_locales() {
   done
 }
 AVAILABLE_LOCALES="$(available_locales | paste -sd ' ' -)"
-if [ -z "$LOCALE" ] || [[ "$LOCALE" == */* ]] || [ ! -d "$SKILLS_ROOT/$LOCALE" ]; then
+if [ -z "$LOCALE" ] || [ "$LOCALE" = "." ] || [ "$LOCALE" = ".." ] || [[ "$LOCALE" == */* ]] || [ ! -d "$SKILLS_ROOT/$LOCALE" ]; then
   printf 'unknown locale: %s (available locales: %s)\n' "$LOCALE" "$AVAILABLE_LOCALES" >&2
   exit 2
 fi
@@ -225,40 +225,49 @@ retired_links() { # dir
 }
 
 prune_retired() { # dir label
-  local dir="$1" label="$2" name
+  local dir="$1" label="$2" name rlinks
+  rlinks="$(retired_links "$dir")"
+  [ -n "$rlinks" ] || return 0
   while IFS= read -r name; do
     [ -n "$name" ] || continue
     rm -f "$dir/$name"
     warn "$label: $name (removed — retired from this repo)"
-  done < <(retired_links "$dir")
+  done <<< "$rlinks"
 }
 
 status_target() { # label dir
-  local label="$1" dir="$2" name link target old
+  local label="$1" dir="$2" name link target old snames rlinks
   info "  ${C}$label${N}  →  $dir"
   [ -d "$dir" ] || warn "    directory does not exist yet (created on install)"
-  while IFS= read -r name; do
-    link="$dir/$name"
-    if [ -L "$link" ]; then
-      target="$(link_target "$link")"
-      if [ "$target" = "$SKILLS_DIR/$name" ]; then
-        ok "    $name (linked locale: $LOCALE)"
-      elif ours "$target"; then
-        old="$(linked_locale "$target")"
-        warn "    $name (linked locale: $old; mismatch, selected $LOCALE — run make dev to switch)"
+  snames="$(skill_names)"
+  if [ -n "$snames" ]; then
+    while IFS= read -r name; do
+      [ -n "$name" ] || continue
+      link="$dir/$name"
+      if [ -L "$link" ]; then
+        target="$(link_target "$link")"
+        if [ "$target" = "$SKILLS_DIR/$name" ]; then
+          ok "    $name (linked locale: $LOCALE)"
+        elif ours "$target"; then
+          old="$(linked_locale "$target")"
+          warn "    $name (linked locale: $old; mismatch, selected $LOCALE — run make dev to switch)"
+        else
+          warn "    $name (foreign symlink → $(readlink "$link"))"
+        fi
+      elif [ -e "$link" ]; then
+        err "    $name (real file/dir present — not managed by omnipowers)"
       else
-        warn "    $name (foreign symlink → $(readlink "$link"))"
+        info "    $name (not installed)"
       fi
-    elif [ -e "$link" ]; then
-      err "    $name (real file/dir present — not managed by omnipowers)"
-    else
-      info "    $name (not installed)"
-    fi
-  done < <(skill_names)
-  while IFS= read -r name; do
-    [ -n "$name" ] || continue
-    err "    $name (RETIRED from this repo but still installed — run 'make dev' to prune)"
-  done < <(retired_links "$dir")
+    done <<< "$snames"
+  fi
+  rlinks="$(retired_links "$dir")"
+  if [ -n "$rlinks" ]; then
+    while IFS= read -r name; do
+      [ -n "$name" ] || continue
+      err "    $name (RETIRED from this repo but still installed — run 'make dev' to prune)"
+    done <<< "$rlinks"
+  fi
 }
 
 print_status() {
@@ -283,8 +292,15 @@ print_status() {
   fi
   info ""
   info "${B}Skills in this repo${N}"
-  local n=0 name
-  while IFS= read -r name; do n=$((n + 1)); info "  - $name"; done < <(skill_names)
+  local n=0 name snames
+  snames="$(skill_names)"
+  if [ -n "$snames" ]; then
+    while IFS= read -r name; do
+      [ -n "$name" ] || continue
+      n=$((n + 1))
+      info "  - $name"
+    done <<< "$snames"
+  fi
   [ "$n" -gt 0 ] || warn "no skills found under $SKILLS_DIR"
   info ""
   info "${B}Install state${N}"
@@ -331,11 +347,15 @@ do_install() {
   # Always prune broken/retired ours symlinks across all known discovery dirs so
   # retired skills never linger as dangling symlinks in unconfigured hosts.
   for t in $ALL_KNOWN_TARGETS; do prune_retired "$(target_dir "$t")" "$(target_label "$t")"; done
-  local any=0 name
-  while IFS= read -r name; do
-    any=1
-    for t in $TARGETS; do link_one "$name" "$(target_dir "$t")" "$(target_label "$t")"; done
-  done < <(skill_names)
+  local any=0 name snames
+  snames="$(skill_names)"
+  if [ -n "$snames" ]; then
+    while IFS= read -r name; do
+      [ -n "$name" ] || continue
+      any=1
+      for t in $TARGETS; do link_one "$name" "$(target_dir "$t")" "$(target_label "$t")"; done
+    done <<< "$snames"
+  fi
   if [ "$any" != 1 ]; then err "no skills found under $SKILLS_DIR"; exit 1; fi
   info ""
   info "Edits to a skill's SKILL.md auto-apply through the symlink:"

@@ -173,18 +173,18 @@ out_dl_gate="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","termina
 # 11b. Shell fallback (no python3 on PATH): ISO-8601 deadline= parsing + CRLF \r JSON escaping (I-2)
 NO_PY_BIN="$TMP_DIR/no_py_bin"
 mkdir -p "$NO_PY_BIN"
-for tool in bash sh git date grep sed awk tr sort uniq wc head cat rm mkdir dirname basename pwd cksum shasum sha1sum; do
+for tool in bash sh git date grep sed awk tr sort uniq wc head cat rm mkdir dirname basename pwd readlink cksum shasum sha1sum; do
   tp="$(command -v "$tool" 2>/dev/null || true)"
   [ -n "$tp" ] && ln -sf "$tp" "$NO_PY_BIN/$tool"
 done
-out_dl_nopy_past="$(cd "$REPO/.agents" && PATH="$NO_PY_BIN" printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | "$NO_PY_BIN/bash" ./hooks/checkpoint.sh --gate)"
+out_dl_nopy_past="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | POSIXLY_CORRECT=1 PATH="$NO_PY_BIN" "$NO_PY_BIN/bash" ./hooks/checkpoint.sh --gate)"
 [ "$out_dl_nopy_past" = '{"decision":"stop"}' ] \
-  && ok "shell fallback (no python3) parses expired ISO-8601 YYYY-MM-DDTHH:MMZ deadline (I-2)" \
+  && ok "shell fallback (no python3, POSIXLY_CORRECT=1) parses expired ISO-8601 YYYY-MM-DDTHH:MMZ deadline (I-2)" \
   || bad "shell fallback failed on expired ISO-8601 deadline: $out_dl_nopy_past"
 
 rm -f "$REPO"/.omnipowers/continuous-gate*.last
 printf 'goal=crlf \\path "quoted"\ttab\r\ndeadline=2099-01-01T00:00Z\r\n- [ ] crlf C:\\foo\\bar item\r\n' > "$REPO/.omnipowers/continuous-mode"
-out_nopy_crlf="$(cd "$REPO/.agents" && POSIXLY_CORRECT=1 PATH="$NO_PY_BIN" printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | "$NO_PY_BIN/bash" ./hooks/checkpoint.sh --gate)"
+out_nopy_crlf="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | POSIXLY_CORRECT=1 PATH="$NO_PY_BIN" "$NO_PY_BIN/bash" ./hooks/checkpoint.sh --gate)"
 if printf '%s' "$out_nopy_crlf" | python3 -c 'import json, sys; d = json.loads(sys.stdin.read()); r = d.get("reason", ""); sys.exit(0 if d.get("decision") == "continue" and "unmet: crlf C:\\foo\\bar item" in r and "\\path \"quoted\"\ttab" in r and "\r" not in r else 1)'; then
   ok "shell fallback parses future ISO-8601 deadline, strips item CR, and escapes backslashes/quotes under POSIXLY_CORRECT awk"
 else
@@ -317,5 +317,33 @@ mkdir -p "$NONGIT_DIR/.omnipowers"
 printf 'goal=non-git goal\n- [ ] non-git task\n' > "$NONGIT_DIR/.omnipowers/continuous-mode"
 out_ng_armed="$(cd "$NONGIT_DIR" && bash "$GLOBAL_SKILLS/continuous-work-mode/checkpoint.sh")"
 assert_contains "$out_ng_armed" "unmet: non-git task" "armed non-Git project directory reports its own sentinel via global skill symlink"
+out_ng_armed_gate1="$(cd "$NONGIT_DIR" && printf '{"conversationId":"c-ng","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$GLOBAL_SKILLS/continuous-work-mode/checkpoint.sh" --gate)"
+assert_contains "$out_ng_armed_gate1" '"decision":[[:space:]]*"continue"' "armed non-Git project directory --gate blocks on first stop"
+out_ng_armed_gate2="$(cd "$NONGIT_DIR" && printf '{"conversationId":"c-ng","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$GLOBAL_SKILLS/continuous-work-mode/checkpoint.sh" --gate)"
+[ "$out_ng_armed_gate2" = '{"decision":"stop"}' ] \
+  && ok "armed non-Git project directory --gate releases second identical stop via block_once" \
+  || bad "armed non-Git project directory --gate failed block_once release: $out_ng_armed_gate2"
+
+# 19. Monorepo subdirectory <project-root> resolves its own sentinel (never overridden by outer git root) and exempts subdir gate files (Pass-8 I-2)
+rm -rf "$REPO/.omnipowers"
+SUBPROJ="$REPO/apps/web"
+mkdir -p "$SUBPROJ/.omnipowers" "$SUBPROJ/.agents/hooks"
+cp "$CKPT" "$SUBPROJ/.agents/hooks/checkpoint.sh"
+printf '{"continuous-work-mode":{"Stop":[]}}\n' > "$SUBPROJ/.agents/hooks.json"
+printf 'goal=subproject goal\n- [ ] subproject item\n' > "$SUBPROJ/.omnipowers/continuous-mode"
+out_sub_gate="$(cd "$SUBPROJ" && printf '{"conversationId":"c-sub","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./.agents/hooks/checkpoint.sh --gate)"
+assert_contains "$out_sub_gate" "unmet: subproject item" "monorepo subdirectory <project-root> resolves its own sentinel instead of outer git root"
+rm -f "$SUBPROJ/.omnipowers/continuous-gate"*.last
+out_sub_far="$(cd "$TMP_DIR" && printf '{"conversationId":"c-sub","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$SUBPROJ/.agents/hooks/checkpoint.sh" --gate)"
+assert_contains "$out_sub_far" "unmet: subproject item" "monorepo subdirectory hook resolves via HOOK_PARENT even when cwd is outside repo"
+rep_sub="$(cd "$SUBPROJ" && bash ./.agents/hooks/checkpoint.sh)"
+assert_not_contains "$rep_sub" "uncommitted in repo:" "monorepo subdirectory hook and .omnipowers files are exempted from uncommitted report"
+rm -rf "$SUBPROJ"
+
+# 20. Disarmed repository with dirty files does not falsely print 'Every acceptance item is checked. Delivered -> disarm now' (Pass-8 I-2)
+printf 'scratch_dirty\n' > "$REPO/dirty_disarmed.txt"
+rep_disarmed="$(cd "$REPO" && bash "$CKPT")"
+assert_not_contains "$rep_disarmed" "Every acceptance item is checked" "disarmed repo report omits misleading 'Every acceptance item is checked' footer"
+rm -f "$REPO/dirty_disarmed.txt"
 
 summary

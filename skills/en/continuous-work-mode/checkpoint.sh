@@ -42,14 +42,7 @@ FULLY_IDLE="true"
 
 if [ "$MODE" = gate ] && [ -n "$STDIN_JSON" ]; then
   if command -v python3 >/dev/null 2>&1; then
-    {
-      IFS= read -r HAS_CONV_ID || true
-      IFS= read -r HOOK_SESSION || true
-      IFS= read -r AGENT_ID || true
-      IFS= read -r HOOK_EVENT || true
-      IFS= read -r TERM_REASON || true
-      IFS= read -r FULLY_IDLE || true
-    } < <(printf '%s' "$STDIN_JSON" | python3 -c '
+    py_parsed=$(printf '%s' "$STDIN_JSON" | python3 -c '
 import json, sys
 try:
     d = json.loads(sys.stdin.read() or "{}")
@@ -63,7 +56,17 @@ print(clean(d.get("agent_id") or d.get("agentId") or ""))
 print(clean(d.get("hookEventName") or d.get("hook_event_name") or ""))
 print(clean(d.get("terminationReason") or ""))
 print("false" if d.get("fullyIdle") is False else "true")
-' 2>/dev/null)
+' 2>/dev/null || true)
+    if [ -n "$py_parsed" ]; then
+      {
+        IFS= read -r HAS_CONV_ID || true
+        IFS= read -r HOOK_SESSION || true
+        IFS= read -r AGENT_ID || true
+        IFS= read -r HOOK_EVENT || true
+        IFS= read -r TERM_REASON || true
+        IFS= read -r FULLY_IDLE || true
+      } <<< "$py_parsed"
+    fi
   else
     case "$STDIN_JSON" in *'"conversationId"'*) HAS_CONV_ID=1 ;; esac
     HOOK_SESSION=$(printf '%s' "$STDIN_JSON" | sed -En 's/.*"conversationId"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -1)
@@ -88,23 +91,53 @@ gate_allow() {
 # hook copy (.agents/hooks/checkpoint.sh or .claude/hooks/checkpoint.sh) may use
 # its own location as fallback, whereas a skill-directory symlink/copy MUST NOT
 # resolve back into the omnipowers repository when invoked outside Git.
+find_sentinel_up() {
+  local d="$1" stop="${2:-}"
+  [ -n "$d" ] && d=$(cd "$d" 2>/dev/null && pwd -P || true)
+  while [ -n "$d" ]; do
+    if [ -f "$d/.omnipowers/continuous-mode" ]; then
+      printf '%s' "$d"
+      return 0
+    fi
+    [ "$d" = "$stop" ] || [ "$d" = "/" ] && break
+    d=$(dirname "$d")
+  done
+  return 1
+}
+
 SCRIPT_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd -P || true)
 IS_SKILL_SOURCE=0
 case "$SCRIPT_DIR" in
   ""|*/skills/*/continuous-work-mode|*/skills/continuous-work-mode) IS_SKILL_SOURCE=1 ;;
 esac
-
-ROOT=$(git rev-parse --show-toplevel 2>/dev/null || true)
-if [ -z "$ROOT" ] && [ -f "$PWD/.omnipowers/continuous-mode" ]; then
-  ROOT="$PWD"
+HOOK_PARENT=""
+if [ "$IS_SKILL_SOURCE" = 0 ]; then
+  case "$SCRIPT_DIR" in
+    */.agents/hooks|*/.claude/hooks)
+      HOOK_PARENT=$(cd "$SCRIPT_DIR/../.." 2>/dev/null && pwd -P || true)
+      ;;
+  esac
 fi
-if [ -z "$ROOT" ] && [ "$IS_SKILL_SOURCE" = 0 ]; then
-  ROOT=$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)
-  if [ -z "$ROOT" ]; then
-    HOOK_PARENT=$(cd "$SCRIPT_DIR/../.." 2>/dev/null && pwd -P || true)
-    if [ -n "$HOOK_PARENT" ] && [ -f "$HOOK_PARENT/.omnipowers/continuous-mode" ]; then
-      ROOT="$HOOK_PARENT"
-    fi
+
+GIT_TOP=$(git rev-parse --show-toplevel 2>/dev/null || true)
+[ -n "$GIT_TOP" ] && GIT_TOP=$(cd "$GIT_TOP" 2>/dev/null && pwd -P || true)
+
+ROOT=""
+if [ -n "$GIT_TOP" ]; then
+  ROOT=$(find_sentinel_up "$PWD" "$GIT_TOP" || true)
+elif [ -f "$PWD/.omnipowers/continuous-mode" ]; then
+  ROOT=$(pwd -P 2>/dev/null || printf '%s' "$PWD")
+fi
+if [ -z "$ROOT" ] && [ -n "$HOOK_PARENT" ] && [ -f "$HOOK_PARENT/.omnipowers/continuous-mode" ]; then
+  ROOT="$HOOK_PARENT"
+fi
+if [ -z "$ROOT" ]; then
+  if [ -n "$GIT_TOP" ]; then
+    ROOT="$GIT_TOP"
+  elif [ "$IS_SKILL_SOURCE" = 0 ] && [ -n "$SCRIPT_DIR" ]; then
+    ROOT=$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)
+    [ -n "$ROOT" ] && ROOT=$(cd "$ROOT" 2>/dev/null && pwd -P || true)
+    [ -z "$ROOT" ] && [ -n "$HOOK_PARENT" ] && ROOT="$HOOK_PARENT"
   fi
 fi
 [ -n "$ROOT" ] || { [ "$MODE" = gate ] && gate_allow || exit 0; }
@@ -340,10 +373,13 @@ MET=0
 if [ -f "$SENTINEL" ]; then
   UNMET=$(grep -c '^[[:space:]]*[-*] \[ \]' "$SENTINEL" 2>/dev/null || true); UNMET=${UNMET:-0}
   MET=$(grep -c '^[[:space:]]*[-*] \[[xX]\]' "$SENTINEL" 2>/dev/null || true); MET=${MET:-0}
-  while IFS= read -r item; do
-    item="${item%$'\r'}"
-    [ -n "$item" ] && add "unmet: ${item#*] }"
-  done < <(grep '^[[:space:]]*[-*] \[ \]' "$SENTINEL" 2>/dev/null)
+  unmet_lines=$(grep '^[[:space:]]*[-*] \[ \]' "$SENTINEL" 2>/dev/null || true)
+  if [ -n "$unmet_lines" ]; then
+    while IFS= read -r item; do
+      item="${item%$'\r'}"
+      [ -n "$item" ] && add "unmet: ${item#*] }"
+    done <<< "$unmet_lines"
+  fi
 fi
 
 # Per SKILL.md (Permitted Round Ends & Disarming), once every acceptance item is
@@ -352,7 +388,7 @@ if [ "$MODE" = gate ] && [ "$UNMET" -eq 0 ] && [ "$MET" -ge 1 ]; then
   gate_allow
 fi
 
-EXEMPT_STATUS_RE='^(\.omnipowers/|\.agents/hooks\.json$|\.agents/hooks/checkpoint\.sh$|\.claude/hooks/checkpoint\.sh$|\.claude/settings\.local\.json$|\.claude/settings\.json$)'
+EXEMPT_STATUS_RE='(^|/)(\.omnipowers/|\.agents/hooks\.json$|\.agents/hooks/checkpoint\.sh$|\.claude/hooks/checkpoint\.sh$|\.claude/settings\.local\.json$|\.claude/settings\.json$)'
 TEST_PATH_RE='(^|/)(tests?|__tests__|specs?)(/|$)|(\.|_)(test|spec)\.'
 
 # 1. Uncommitted work, per top-level module.
@@ -385,64 +421,70 @@ for repo in "${REPOS[@]}"; do
   # 3. Untracked files that committed code already references — run only when
   #    open acceptance items reach 0 so intermediate stops stay sub-second.
   if [ "$UNMET" -eq 0 ]; then
-    while IFS= read -r f; do
-      [ -n "$f" ] || continue
-      case "$f" in .omnipowers/*|.agents/hooks/*|.claude/hooks/*) continue ;; esac
-      case "$f" in
-        *.rs|*.swift|*.c|*.h|*.cpp|*.hpp|*.mm|*.py|*.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.go|*.sh|*.proto) ;;
-        *) continue ;;
-      esac
-      stem=$(basename "$f"); stem="${stem%.*}"
-      [ ${#stem} -ge 4 ] || continue
-      esc_stem=$(printf '%s' "$stem" | sed -E 's/[][(){}.^$*+?|\\]/\\&/g')
-      scope_args=("." ":!*.md" ":!*.txt")
-      pat=""
-      case "$f" in
-        *.rs)
-          pat="^ *(pub[^ ]* )?mod +${esc_stem} *;"
+    untracked_scan=$(git -C "$repo" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null | head -40)
+    if [ -n "$untracked_scan" ]; then
+      while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        case "$f" in .omnipowers/*|*/.omnipowers/*|.agents/hooks/*|*/.agents/hooks/*|.claude/hooks/*|*/.claude/hooks/*) continue ;; esac
+        case "$f" in
+          *.rs|*.swift|*.c|*.h|*.cpp|*.hpp|*.mm|*.py|*.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.go|*.sh|*.proto) ;;
+          *) continue ;;
+        esac
+        stem=$(basename "$f"); stem="${stem%.*}"
+        [ ${#stem} -ge 4 ] || continue
+        esc_stem=$(printf '%s' "$stem" | sed -E 's/[][(){}.^$*+?|\\]/\\&/g')
+        scope_args=("." ":!*.md" ":!*.txt")
+        pat=""
+        case "$f" in
+          *.rs)
+            pat="^ *(pub[^ ]* )?mod +${esc_stem} *;"
+            d=$(dirname "$f")
+            if [ "$d" = "." ]; then
+              scope_args=("lib.rs" "main.rs")
+            else
+              scope_args=("${d}.rs" "${d}/mod.rs" "${d}/lib.rs" "${d}/main.rs")
+            fi
+            ;;
+          *.py)
+            pat="(^|[^.[:alnum:]_])(import[[:space:]]+${esc_stem}([^[:alnum:]_]|$)|from[[:space:]]+[A-Za-z0-9_.]*${esc_stem}[[:space:]]+import([^[:alnum:]_]|$)|from[[:space:]]+[A-Za-z0-9_.]+[[:space:]]+import([[:space:]]+|[^#]*[^[:alnum:]_#])${esc_stem}([^[:alnum:]_]|$))"
+            ;;
+          *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs)
+            pat="(from[[:space:]]+|import[[:space:]]+|require\([[:space:]]*|import\([[:space:]]*)['\"]([^'\"]*/)?${esc_stem}(\.[A-Za-z0-9]+)?['\"]"
+            ;;
+          *.go)
+            pat="\"([^\"]*/)?${esc_stem}(\.go)?\""
+            ;;
+          *.sh)
+            pat="(^|[[:space:];&|])(source|\.)[[:space:]]+[^[:space:];]*${esc_stem}(\.sh)?([[:space:];&|]|$)"
+            ;;
+          *)
+            pat="[\"<][^\"<>]*${esc_stem}\.[A-Za-z0-9_]+[\">]"
+            ;;
+        esac
+        referenced=0
+        if git -C "$repo" grep --no-color -l -E -- "$pat" HEAD -- "${scope_args[@]}" >/dev/null 2>&1; then
+          referenced=1
+        elif [[ "$f" == *.go ]] && [ -f "$repo/$f" ]; then
           d=$(dirname "$f")
-          if [ "$d" = "." ]; then
-            scope_args=("lib.rs" "main.rs")
-          else
-            scope_args=("${d}.rs" "${d}/mod.rs" "${d}/lib.rs" "${d}/main.rs")
+          go_scope=(":(glob)*.go")
+          [ "$d" != "." ] && go_scope=(":(glob)${d}/*.go")
+          go_syms=$(sed -En 's/^[[:space:]]*(func([[:space:]]+\([^)]*\))?|type|var|const)[[:space:]]+([A-Za-z_][A-Za-z0-9_]*).*/\3/p' "$repo/$f" 2>/dev/null | head -15)
+          if [ -n "$go_syms" ]; then
+            while IFS= read -r gsym; do
+              [ ${#gsym} -ge 4 ] || continue
+              case "$gsym" in main|init) continue ;; esac
+              if git -C "$repo" grep --no-color -l -w -- "$gsym" HEAD -- "${go_scope[@]}" >/dev/null 2>&1; then
+                referenced=1
+                break
+              fi
+            done <<< "$go_syms"
           fi
-          ;;
-        *.py)
-          pat="(^|[^.[:alnum:]_])(import[[:space:]]+${esc_stem}([^[:alnum:]_]|$)|from[[:space:]]+[A-Za-z0-9_.]*${esc_stem}[[:space:]]+import([^[:alnum:]_]|$)|from[[:space:]]+[A-Za-z0-9_.]+[[:space:]]+import([[:space:]]+|[^#]*[^[:alnum:]_#])${esc_stem}([^[:alnum:]_]|$))"
-          ;;
-        *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs)
-          pat="(from[[:space:]]+|import[[:space:]]+|require\([[:space:]]*|import\([[:space:]]*)['\"]([^'\"]*/)?${esc_stem}(\.[A-Za-z0-9]+)?['\"]"
-          ;;
-        *.go)
-          pat="\"([^\"]*/)?${esc_stem}(\.go)?\""
-          ;;
-        *.sh)
-          pat="(^|[[:space:];&|])(source|\.)[[:space:]]+[^[:space:];]*${esc_stem}(\.sh)?([[:space:];&|]|$)"
-          ;;
-        *)
-          pat="[\"<][^\"<>]*${esc_stem}\.[A-Za-z0-9_]+[\">]"
-          ;;
-      esac
-      referenced=0
-      if git -C "$repo" grep -l -E -- "$pat" HEAD -- "${scope_args[@]}" >/dev/null 2>&1; then
-        referenced=1
-      elif [[ "$f" == *.go ]] && [ -f "$repo/$f" ]; then
-        d=$(dirname "$f")
-        go_scope=(":(glob)*.go")
-        [ "$d" != "." ] && go_scope=(":(glob)${d}/*.go")
-        while IFS= read -r gsym; do
-          [ ${#gsym} -ge 4 ] || continue
-          case "$gsym" in main|init) continue ;; esac
-          if git -C "$repo" grep -l -w -- "$gsym" HEAD -- "${go_scope[@]}" >/dev/null 2>&1; then
-            referenced=1
-            break
-          fi
-        done < <(sed -En 's/^[[:space:]]*(func([[:space:]]+\([^)]*\))?|type|var|const)[[:space:]]+([A-Za-z_][A-Za-z0-9_]*).*/\3/p' "$repo/$f" 2>/dev/null | head -15)
-      fi
-      if [ "$referenced" = 1 ]; then
-        add "untracked but referenced by committed code: $f"
-      fi
-    done < <(git -C "$repo" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null | head -40)
+        fi
+        if [ "$referenced" = 1 ]; then
+          add "untracked but referenced by committed code: $f"
+        fi
+      done <<< "$untracked_scan"
+    fi
   fi
 done
 
@@ -469,47 +511,51 @@ if [ "$UNMET" -eq 0 ] && [ -n "$BASE" ]; then
     git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 || continue
     repo_base="$BASE"
     git -C "$repo" rev-parse --verify "${repo_base}^{commit}" >/dev/null 2>&1 || continue
-    changed=$({ git -C "$repo" -c core.quotePath=false diff --name-only "$repo_base"..HEAD 2>/dev/null
-                git -C "$repo" -c core.quotePath=false diff --name-only "$repo_base" 2>/dev/null; } | sort -u | head -25)
-    while IFS= read -r f; do
-      [ -n "$f" ] && [ -f "$repo/$f" ] || continue
-      case "$f" in *.md|*.txt|*.json|*.lock|*.toml|*.yaml|*.yml) continue ;; esac
-      printf '%s\n' "$f" | grep -Eq -i "$TEST_PATH_RE" && continue
-      is_go=0
-      case "$f" in *.go) is_go=1 ;; esac
-      while IFS=$'\t' read -r is_exp sym; do
-        [ ${#sym} -ge 4 ] || continue
-        if [ "$is_exp" != "1" ]; then
-          self_hits=$(grep -ow -- "$sym" "$repo/$f" 2>/dev/null | wc -l | tr -d ' ')
-          [ "${self_hits:-0}" -le 1 ] || continue
-        fi
-        hits=$(git -C "$repo" -c core.quotePath=false grep -l -w -- "$sym" 2>/dev/null \
-               | grep -v -Fx -- "$f" \
-               | grep -Ev -i "$TEST_PATH_RE" \
-               | head -1)
-        if [ -z "$hits" ]; then
-          label_f="$f"
-          [ "$repo" != "$ROOT" ] && label_f="$(basename "$repo")/$f"
-          add "defined but never referenced outside $label_f: $sym"
-        fi
-      done < <(git -C "$repo" diff -U0 "$repo_base" -- "$f" 2>/dev/null \
-              | awk '/^\+\+\+/{next} /^\+/{print substr($0, 2)}' \
-              | grep -hoE '^[[:space:]]*(export[[:space:]]+(default[[:space:]]+)?)?(pub(\([^)]*\))?[[:space:]]+)?(async[[:space:]]+)?(function|const|class|def|fn|func|type|interface)[[:space:]]+[A-Za-z_][A-Za-z0-9_]*' 2>/dev/null \
-              | awk -v is_go="$is_go" '{
-                  sym = $NF
-                  is_pub = 0
-                  if ($0 ~ /^[[:space:]]*export[[:space:]]+/ || $0 ~ /^[[:space:]]*pub([[:space:]]|\()/) is_pub = 1
-                  if (is_go == 1 && sym ~ /^[A-Z]/) is_pub = 1
-                  printf "%d\t%s\n", is_pub, sym
-                }' | sort -t$'\t' -k2,2 -k1,1nr | awk -F'\t' '!seen[$2]++' | head -12)
-    done < <(printf '%s\n' "$changed")
+    changed=$({ git -C "$repo" -c core.quotePath=false diff --no-ext-diff --no-color --name-only "$repo_base"..HEAD 2>/dev/null
+                git -C "$repo" -c core.quotePath=false diff --no-ext-diff --no-color --name-only "$repo_base" 2>/dev/null; } | sort -u | head -25)
+    if [ -n "$changed" ]; then
+      while IFS= read -r f; do
+        [ -n "$f" ] && [ -f "$repo/$f" ] || continue
+        case "$f" in *.md|*.txt|*.json|*.lock|*.toml|*.yaml|*.yml) continue ;; esac
+        printf '%s\n' "$f" | grep -Eq -i "$TEST_PATH_RE" && continue
+        is_go=0
+        case "$f" in *.go) is_go=1 ;; esac
+        added_syms=$(git -C "$repo" diff --no-ext-diff --no-color -U0 "$repo_base" -- "$f" 2>/dev/null \
+          | awk '/^\+\+\+/{next} /^\+/{print substr($0, 2)}' \
+          | grep -hoE '^[[:space:]]*(export[[:space:]]+(default[[:space:]]+)?)?(pub(\([^)]*\))?[[:space:]]+)?(async[[:space:]]+)?(function|const|class|def|fn|func|type|interface)[[:space:]]+[A-Za-z_][A-Za-z0-9_]*' 2>/dev/null \
+          | awk -v is_go="$is_go" '{
+              sym = $NF
+              is_pub = 0
+              if ($0 ~ /^[[:space:]]*export[[:space:]]+/ || $0 ~ /^[[:space:]]*pub([[:space:]]|\()/) is_pub = 1
+              if (is_go == 1 && sym ~ /^[A-Z]/) is_pub = 1
+              printf "%d\t%s\n", is_pub, sym
+            }' | sort -t$'\t' -k2,2 -k1,1nr | awk -F'\t' '!seen[$2]++' | head -12)
+        [ -n "$added_syms" ] || continue
+        while IFS=$'\t' read -r is_exp sym; do
+          [ ${#sym} -ge 4 ] || continue
+          if [ "$is_exp" != "1" ]; then
+            self_hits=$(grep -ow -- "$sym" "$repo/$f" 2>/dev/null | wc -l | tr -d ' ')
+            [ "${self_hits:-0}" -le 1 ] || continue
+          fi
+          hits=$(git -C "$repo" -c core.quotePath=false grep --no-color -l -w -- "$sym" 2>/dev/null \
+                 | grep -v -Fx -- "$f" \
+                 | grep -Ev -i "$TEST_PATH_RE" \
+                 | head -1)
+          if [ -z "$hits" ]; then
+            label_f="$f"
+            [ "$repo" != "$ROOT" ] && label_f="$(basename "$repo")/$f"
+            add "defined but never referenced outside $label_f: $sym"
+          fi
+        done <<< "$added_syms"
+      done <<< "$changed"
+    fi
   done
 fi
 
 if [ "${#FINDINGS[@]}" -eq 0 ]; then
   if [ "$MODE" = report ]; then
     echo "checkpoint: queue empty — nothing uncommitted, unreferenced, or open."
-    [ -f "$SENTINEL" ] && echo "Every acceptance item is checked. Delivered → disarm now: remove the hook registration, installed checkpoint.sh, and rm -f $SENTINEL $OWNER \"$ROOT\"/.omnipowers/continuous-gate*.last"
+    [ -f "$SENTINEL" ] && [ "$MET" -ge 1 ] && echo "Every acceptance item is checked. Delivered → disarm now: remove the hook registration, installed checkpoint.sh, and rm -f $SENTINEL $OWNER \"$ROOT\"/.omnipowers/continuous-gate*.last"
     exit 0
   fi
   gate_allow
@@ -524,7 +570,7 @@ report() {
   echo "on what genuinely needs the user. Report last, not first."
   if [ "$UNMET" -gt 0 ]; then
     echo "$UNMET acceptance item(s) open — the mode is not delivered."
-  else
+  elif [ -f "$SENTINEL" ] && [ "$MET" -ge 1 ]; then
     echo "Every acceptance item is checked. Delivered → disarm now (remove the hook"
     echo "registration, installed checkpoint.sh, and sentinel files), and report the rest"
     echo "as follow-up. Findings do not extend the mode."
@@ -554,18 +600,19 @@ state_payload="$(
           if (p ~ exempt) next
           print $0
         }'
-    git -C "$repo" diff 2>/dev/null | git hash-object --stdin 2>/dev/null || true
-    git -C "$repo" diff --cached 2>/dev/null | git hash-object --stdin 2>/dev/null || true
-    while IFS= read -r uf; do
-      [ -n "$uf" ] || continue
-      if [ -L "$repo/$uf" ]; then
-        printf 'link:%s->%s\n' "$uf" "$(readlink "$repo/$uf" 2>/dev/null || true)"
-      elif [ -f "$repo/$uf" ]; then
-        printf 'file:%s:%s\n' "$uf" "$(git -C "$repo" hash-object --no-filters -- "$uf" 2>/dev/null || true)"
-      fi
-    done < <(git -C "$repo" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null \
-             | awk -v exempt="$EXEMPT_STATUS_RE" '$0 !~ exempt' \
-             | head -40)
+    git -C "$repo" diff --no-ext-diff --no-color 2>/dev/null | git hash-object --stdin 2>/dev/null || true
+    git -C "$repo" diff --no-ext-diff --no-color --cached 2>/dev/null | git hash-object --stdin 2>/dev/null || true
+    git -C "$repo" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null \
+      | awk -v exempt="$EXEMPT_STATUS_RE" '$0 !~ exempt' \
+      | head -40 \
+      | while IFS= read -r uf; do
+          [ -n "$uf" ] || continue
+          if [ -L "$repo/$uf" ]; then
+            printf 'link:%s->%s\n' "$uf" "$(readlink "$repo/$uf" 2>/dev/null || true)"
+          elif [ -f "$repo/$uf" ]; then
+            printf 'file:%s:%s\n' "$uf" "$(git -C "$repo" hash-object --no-filters -- "$uf" 2>/dev/null || true)"
+          fi
+        done
   done
 )"
 

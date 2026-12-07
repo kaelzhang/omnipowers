@@ -409,6 +409,8 @@ def _skill_installed_anywhere(skill_name: str) -> bool:
 
 def cmd_triggers(args) -> int:
     from concurrent.futures import ThreadPoolExecutor
+    if args.skill in ("", ".", "..") or os.path.basename(args.skill) != args.skill or "/" in args.skill or "\\" in args.skill:
+        sys.exit(f"fitness.py: no such skill: {args.skill}")
     skill_path = os.path.join(SKILLS_DIR, args.skill)
     skill_md_path = os.path.join(skill_path, "SKILL.md")
     if not os.path.isfile(skill_md_path):
@@ -723,7 +725,13 @@ def main() -> int:
     args = p.parse_args()
     global SKILLS_DIR
     SKILLS_DIR = os.path.join(REPO, "skills", args.locale)
-    if os.path.basename(args.locale) != args.locale or not os.path.isdir(SKILLS_DIR):
+    if (
+        args.locale in ("", ".", "..")
+        or os.path.basename(args.locale) != args.locale
+        or "/" in args.locale
+        or "\\" in args.locale
+        or not os.path.isdir(SKILLS_DIR)
+    ):
         p.error(f"unknown locale: {args.locale}")
     if args.cmd == "triggers":
         return cmd_triggers(args)

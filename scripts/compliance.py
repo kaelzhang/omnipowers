@@ -369,6 +369,8 @@ def cmd_run(args) -> int:
               file=sys.stderr)
         return 2
 
+    if args.skill in ("", ".", "..") or os.path.basename(args.skill) != args.skill or "/" in args.skill or "\\" in args.skill:
+        sys.exit(f"compliance.py: no such skill: {args.skill}")
     skill_dir = os.path.join(SKILLS_DIR, args.skill)
     skill_md = os.path.join(skill_dir, "SKILL.md")
     if not os.path.isfile(skill_md):
@@ -501,7 +503,13 @@ def main() -> int:
     args = p.parse_args()
     global SKILLS_DIR
     SKILLS_DIR = os.path.join(REPO, "skills", args.locale)
-    if os.path.basename(args.locale) != args.locale or not os.path.isdir(SKILLS_DIR):
+    if (
+        args.locale in ("", ".", "..")
+        or os.path.basename(args.locale) != args.locale
+        or "/" in args.locale
+        or "\\" in args.locale
+        or not os.path.isdir(SKILLS_DIR)
+    ):
         p.error(f"unknown locale: {args.locale}")
     return cmd_run(args) if args.cmd == "run" else 2
 

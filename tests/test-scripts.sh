@@ -894,4 +894,26 @@ printf '[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /nonexistent/broken-gpg\n
   && ok "test-continuous-work-mode.sh isolates temp repos from caller ~/.gitconfig commit.gpgsign=true" \
   || bad "test-continuous-work-mode.sh failed under caller commit.gpgsign=true"
 
+# Pass-8 regressions: POSIXLY_CORRECT=1 /bin/bash -n syntax check across all .sh files, plus . / .. / traversal --locale & --skill guards
+posix_sh_fail=0
+for sh_f in "$OMNIPOWERS_ROOT"/skills/en/*/*.sh "$OMNIPOWERS_ROOT"/scripts/*.sh "$OMNIPOWERS_ROOT"/tests/*.sh; do
+  [ -f "$sh_f" ] || continue
+  if ! POSIXLY_CORRECT=1 /bin/bash -n "$sh_f" >/dev/null 2>&1; then
+    bad "POSIXLY_CORRECT=1 /bin/bash -n failed on $sh_f"
+    posix_sh_fail=1
+  fi
+done
+[ "$posix_sh_fail" = 0 ] && ok "every repository .sh script passes POSIXLY_CORRECT=1 /bin/bash -n"
+
+bash "$OMNIPOWERS_ROOT/scripts/install-skills.sh" status --locale .. >/dev/null 2>&1
+[ "$?" = 2 ] && ok "install-skills.sh rejects --locale .. with exit 2" || bad "install-skills.sh accepted --locale .."
+python3 "$OMNIPOWERS_ROOT/scripts/fitness.py" validate --locale .. >/dev/null 2>&1
+[ "$?" != 0 ] && ok "fitness.py rejects --locale .. with non-zero exit" || bad "fitness.py accepted --locale .."
+python3 "$OMNIPOWERS_ROOT/scripts/fitness.py" triggers --skill ../en/fixing-bugs >/dev/null 2>&1
+[ "$?" != 0 ] && ok "fitness.py triggers rejects traversal --skill" || bad "fitness.py triggers accepted traversal --skill"
+python3 "$OMNIPOWERS_ROOT/scripts/compliance.py" run --locale . --skill fixing-bugs >/dev/null 2>&1
+[ "$?" != 0 ] && ok "compliance.py rejects --locale . with non-zero exit" || bad "compliance.py accepted --locale ."
+python3 "$OMNIPOWERS_ROOT/scripts/compliance.py" run --skill ../en/fixing-bugs >/dev/null 2>&1
+[ "$?" != 0 ] && ok "compliance.py rejects traversal --skill" || bad "compliance.py accepted traversal --skill"
+
 summary
