@@ -19,7 +19,7 @@ description: 仅在用户明确要求开展深度架构重构时使用——“�
 
 - 用户未明确要求开展深度架构重构时 → 本技能 MUST NOT 触发。
 - 在本技能下准备编辑文件前 → 你 MUST 按 `using-git-worktrees` 确保单一隔离工作区就绪（遵守步骤 0 前的宿主隔离规则与步骤 0–1，在步骤 2 仅拉取缺失的第三方依赖包而不编译项目目标，并跳过步骤 3 的重构前基线测试）。
-- 阶段 3 与阶段 4 生效期间 → 本技能 MUST 取代 `writing-plans`、`executing-plans`、`subagent-driven-development`、`keeping-work-in-flight` 与 `committing-work` 中的多子系统分拆多份计划、逐任务 TDD、扩展—迁移—收缩步步变绿、逐任务评审循环、子任务运行时验证命令以及重构中途提交。
+- 阶段 3 与阶段 4 生效期间 → 本技能 MUST 取代 `writing-plans`、`keeping-work-in-flight` 与 `committing-work` 中的多子系统分拆多份计划、扩展—迁移—收缩步步变绿、子任务运行时验证命令以及重构中途提交。
 
 ## 1. 深度架构评审报告闸门
 

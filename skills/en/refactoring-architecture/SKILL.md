@@ -19,7 +19,7 @@ REQUIRE THE ARCHITECTURE REVIEW REPORT — WRITE ALL MODULES BEFORE ANY COMPILE 
 
 - The user has not explicitly requested a deep architecture refactoring → this skill MUST NOT fire.
 - Preparing to edit files under this skill → you MUST ensure one isolated workspace via `using-git-worktrees` (honoring its pre-Step-0 host isolation rules and Steps 0–1, fetching missing third-party packages in Step 2 without compiling project targets, and skipping Step 3 pre-refactor baseline test runs).
-- During Phases 3 and 4 → this skill MUST replace multi-plan subsystem splitting, per-task TDD, expand-migrate-contract green steps, per-task reviewer loops, per-worker runtime verification commands, and intermediate refactoring commits from `writing-plans`, `executing-plans`, `subagent-driven-development`, `keeping-work-in-flight`, and `committing-work`.
+- During Phases 3 and 4 → this skill MUST replace multi-plan subsystem splitting, expand-migrate-contract green steps, per-worker runtime verification commands, and intermediate refactoring commits from `writing-plans`, `keeping-work-in-flight`, and `committing-work`.
 
 ## 1. Gate on the Architecture Review Report
 

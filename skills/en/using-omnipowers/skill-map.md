@@ -7,15 +7,11 @@ Skill map — an index of skill scopes, subordinate to each skill's own `SKILL.m
 ## The main flow — building something
 
 ```
-stress-testing-a-plan ─(build intent)→ brainstorming → writing-plans
-        → executing-plans / subagent-driven-development
-        → finishing-a-development-branch
+brainstorming → writing-plans → keeping-work-in-flight → finishing-a-development-branch
 ```
 
-- **brainstorming** — the pre-build gate on the goal, its delivery criteria, and its technical approach, and best-practice, efficient planning of how and in what order to build; excludes interrogation of a plan with no build intended (`stress-testing-a-plan`).
-- **writing-plans** — conversion of a settled goal into an implementation plan; excludes execution.
-- **executing-plans** — continuous, step-verified execution of a written plan by the agent; excludes plans with mostly independent tasks when the host has subagents (`subagent-driven-development`).
-- **subagent-driven-development** — plan execution with one fresh implementer and reviewer pair per task; excludes tightly coupled plans (`executing-plans`) and ad-hoc parallel work (`keeping-work-in-flight`).
+- **brainstorming** — the pre-build gate on the goal, its delivery criteria, and its technical approach, and best-practice, efficient planning of how and in what order to build.
+- **writing-plans** — conversion of a multi-module goal into a contract-level implementation plan and execution of written plans (parallelizing independent modules via `keeping-work-in-flight` or batching coupled steps inline).
 - **finishing-a-development-branch** — integration and cleanup after work is done and verified: merge into the target branch (an integration branch or the mainline) without asking, or a PR under a host PR workflow, then removal of every merged worktree; merge conflicts belong to `resolving-merge-conflicts`.
 - **using-git-worktrees** — isolation before work starts, including existing-isolation detection, preference for the host's native mechanism, baseline verification, and return to the target branch; excludes integration (`finishing-a-development-branch`).
 
@@ -48,8 +44,7 @@ stress-testing-a-plan ─(build intent)→ brainstorming → writing-plans
 
 ## Standalone
 
-- **stress-testing-a-plan** — explicitly requested interrogation of the user's plan, without artifacts; build intent belongs to `brainstorming`.
 - **writing-skills** — test-first creation or editing of a skill.
 - **writing-documentation** — durable project documentation with one entrypoint per set, task-signal routing to exact files, and updates in the same change; excludes skills (`writing-skills`), handoffs (`writing-handoffs`), and glossary or decision records (`domain-modeling`).
 - **optimizing-context** — explicitly requested reduction of resident repository context, knowledge-base load, or model input volume, preserving every applicable rule and verbatim ruling and gating byte budgets and reachability; excludes live session compaction (`writing-handoffs`), cutting down one skill (`writing-skills`), and ordinary documentation edits (`writing-documentation`).
-- **refactoring-architecture** — explicitly requested deep architecture refactoring gated on a written architecture review report and an explicit backward-compatibility ruling, writing all module code in narrow parallel briefs with zero compiles and zero tests while keeping public-interface tests frozen (internal tests exempted), then converging in one centralized compile and test pass; excludes ordinary incremental plans (`writing-plans`, `subagent-driven-development`).
+- **refactoring-architecture** — explicitly requested deep architecture refactoring gated on a written architecture review report and an explicit backward-compatibility ruling, writing all module code in narrow parallel briefs with zero compiles and zero tests while keeping public-interface tests frozen (internal tests exempted), then converging in one centralized compile and test pass; excludes ordinary incremental plans (`writing-plans`).
