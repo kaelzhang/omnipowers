@@ -23,7 +23,10 @@ MARKERS = re.compile(
     r")\b|\b(?:e\.g|i\.e)\.(?=\s|,|;|\)|$))",
     re.IGNORECASE,
 )
-EXEMPT = re.compile(r"`[^`]*`|\"[^\"]*\"|“[^”]*”|「[^」]*」")
+EXEMPT = re.compile(
+    r"(?<!`)(`+)(?!`)(?:(?!(?<!`)\1(?!`)).)+(?<!`)\1(?!`)|`{2}"
+    r'|"(?:\\.|[^"\\])*"|“[^”]*”|「[^」]*」'
+)
 FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
 
 
@@ -33,11 +36,15 @@ def match_fence_toggle(stripped_line: str, fence_char: str, fence_len: int):
     if not m:
         return False, fence_char, fence_len
     run = m.group(1)
+    rest = stripped_line[len(run):]
     ch, ln = run[0], len(run)
     if not fence_char:
+        # CommonMark §4.5: an opening backtick fence info string cannot contain backticks.
+        if ch == "`" and "`" in rest:
+            return False, fence_char, fence_len
         return True, ch, ln
     # Closing fence: same char, length >= opening fence, no non-whitespace tail.
-    if ch == fence_char and ln >= fence_len and stripped_line == ch * ln:
+    if ch == fence_char and ln >= fence_len and not rest.strip():
         return True, "", 0
     return False, fence_char, fence_len
 

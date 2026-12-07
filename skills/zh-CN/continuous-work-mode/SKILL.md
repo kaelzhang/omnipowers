@@ -40,7 +40,7 @@ repo=<另一个待监控仓库的路径>               # 可选，可重复
 ## 目标纪律与检查点顺序
 
 - 模式已启用时 → 你 MUST NOT 询问是否继续、保留、暂停或结束模式；用户修改目标（或接受你按 `confirming-with-the-user` 提议的新目标）时，你 MUST 改写 `goal=` 与验收清单，且在提议未获答复前 MUST NOT 修改哨兵文件，或在仍有无阻塞验收项时仅为提议新范围而结束轮次。
-- 任务返回时或结束轮次前 → 从本技能目录（或已安装的闸门路径）读取或运行 `@checkpoint.sh`。
+- 任务返回时或结束轮次前 → 读 `@checkpoint.sh` 并照做。
 - 在深入阅读返回报告或撰写回复前 → 你 MUST 先运行检查点命令，再针对未完成验收项与检查点发现项运行 `keeping-work-in-flight` 的派发块，并亲自统计仍在运行的工作。
 
 ## 合规轮次结束与停用
@@ -49,7 +49,7 @@ repo=<另一个待监控仓库的路径>               # 可选，可重复
 
 - 模式已启用时 → 你 MUST NOT 因合规结束条件以外的原因、进度小结、阶段性任务完成，或为询问 `confirming-with-the-user` 排除提问的事项而结束轮次。
 - 无法清除某项检查点发现项且闸门放行了本轮时 → 你 MUST 在报告中明确点明这项发现项，而非隐去不提。
-- 全部验收项均已勾选、`deadline=` 到期、用户结束模式、`managed-mode` 退出，或会话转向无关任务时 → 你 MUST 在同一轮停用模式（删除哨兵文件、`.omnipowers/continuous-mode.owner`、`.omnipowers/continuous-gate.last`、hook 注册项及已安装的闸门脚本），未经用户批准 MUST NOT 将非目标检查点发现项提入验收清单，且 MUST NOT 询问是否保留模式。
+- 全部验收项均已勾选、`deadline=` 到期、用户结束模式、`managed-mode` 退出，或会话转向无关任务时 → 你 MUST 在同一轮停用模式（删除哨兵文件、`.omnipowers/continuous-mode.owner`、`.omnipowers/continuous-gate*.last`、hook 注册项及已安装的闸门脚本），未经用户批准 MUST NOT 将非目标检查点发现项提入验收清单，且 MUST NOT 询问是否保留模式。
 
 ## 危险信号 — 停下
 

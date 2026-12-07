@@ -6,7 +6,8 @@
 
 - Starting investigation → you MUST read the full error message, stack trace, warnings, recent diffs, dependency changes, and config or environment differences, and MUST NOT skip warnings.
 - The failure crosses component boundaries → you MUST instrument inputs, outputs, and state at each boundary, run once, and read the evidence rather than guessing which layer failed.
-- Instrumenting a boundary outside your write authority → probes MUST stay observation-only, carry one unique searchable tag prefix, remain uncommitted, and be removed and verified absent before finishing; fixes in that area go to its owner via the host's mechanism.
+- Investigating across a boundary outside your write authority → you MUST use non-mutating inspection unless you first obtain probe authorization through the host's `write-authority` policy; any authorized probe MUST stay observation-only, carry one unique searchable tag prefix, remain uncommitted, and be removed and verified absent before finishing.
+- The root cause lies in an area owned by another team or agent → you MUST route the fix and evidence to that owner via the host's mechanism rather than editing unauthorized paths.
 - Similar working code exists in the codebase → you MUST compare every dependency, config, input, and assumption between the working and broken paths, and MUST NOT dismiss a difference unverified.
 
 ## Hypothesis & Probe Discipline

@@ -199,7 +199,8 @@ skill's own default:
   used to proceed past a decision this collection requires the user to make.
 
 **`.omnipowers/` is a workbench, not an archive.** It is the fallback home for
-`work-state` and `scratch`, and nothing else. Durable artifacts MUST NOT
+ephemeral workbench artifacts (`work-state`, `scratch`, and ephemeral `records`),
+and nothing else. Durable artifacts MUST NOT
 accumulate there. Everything a skill leaves in the workbench MUST be promoted to a
 durable role or deleted when the work finishes.
 

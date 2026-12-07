@@ -22,7 +22,7 @@ description: 在用户要求调查外部或权威事实、对比技术选项或�
 确定的问题 — 用户提问的准确内容，包含版本与日期约束。
 
 - 请求属于在单次回复内即可答复的单轮事实或代码库查询时 → 你 MUST NOT 创建 Markdown 调研文件；直接在回复中给出答案并附一手来源行内引用。
-- 调查需综合多方来源、对比技术选项或支撑持久决策时 → 你 MUST 以单个 Markdown 文件交付发现项并在开头直接回答确定的问题：值得长期保留时作为按 `using-omnipowers` 解析位置的 `design-docs` 产物（回退路径 `docs/research/YYYY-MM-DD-<topic>.md`），临时过程记录则作为 `.omnipowers/research/` 下的 `records` 产物。
+- 调查需综合多方来源、对比技术选项或支撑持久决策时 → 你 MUST 以单个 Markdown 文件交付发现项并在开头直接回答确定的问题：值得长期保留时作为按 `using-omnipowers` 解析位置的 `design-docs` 产物（回退路径 `docs/research/YYYY-MM-DD-<topic>.md`），临时过程记录则作为按 `using-omnipowers` 解析位置的 `records` 产物（回退路径 `.omnipowers/research/YYYY-MM-DD-<topic>.md`）。
 - 在回复或发现项文件中写出任何声明时 → 声明 MUST 附带行内引用（带版本或检索日期的链接、`file:line`，或实测命令与环境）；无引用的声明 MUST NOT 作为正式发现项呈现（当场核实、移入明确标为未验证的 `Leads` 线索段，或直接删去）。
 
 ## 来源冲突或无法访问

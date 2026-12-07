@@ -16,6 +16,10 @@ On any thought in the following table → you MUST stop and check for an applica
 | "I'll just do this one thing first" | Stop and check for an applicable skill first. |
 | "The skill is overkill here" | Stop and check for an applicable skill first. |
 
+## Talking yourself into a skill that does not match
+
+A skill's trigger condition does not match the current task (or requires an explicit user request that was not given) → you MUST NOT invoke or force-fit that skill on topic adjacency alone.
+
 ## User instructions
 
 The user states a task goal without explicitly telling you to skip the applicable skill → you MUST apply the skill.

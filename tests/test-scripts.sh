@@ -166,6 +166,106 @@ check(
     "fitness 0-positive/0-trigger reports both precision=None and recall=None",
 )
 
+# ── C2. fitness.py watchdog post-turn-1 timeout returning None (C-1) + fixture setup.sh check=True + round/warmup safety (I-8) ──
+import tempfile as _tempfile
+import time as _time
+
+stall_bin = tmp / "stall_bin"
+stall_bin.mkdir(parents=True, exist_ok=True)
+stall_claude = stall_bin / "claude"
+stall_claude.write_text(
+    "#!/usr/bin/env python3\n"
+    "import json, sys, time\n"
+    'print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "turn 1 thinking"}]}}), flush=True)\n'
+    "time.sleep(15)\n",
+    encoding="utf-8",
+)
+stall_claude.chmod(0o755)
+old_path = os.environ.get("PATH", "")
+os.environ["PATH"] = f"{stall_bin}{os.pathsep}{old_path}"
+try:
+    t0 = _time.monotonic()
+    res_stall = fitness._run_one_trigger("fix bug", "desc", "fixing-bugs", timeout=1, model="")
+    elapsed = _time.monotonic() - t0
+finally:
+    os.environ["PATH"] = old_path
+check(
+    res_stall is None and elapsed < 6.0,
+    f"fitness _run_one_trigger watchdog kills stalled process and returns None (not False) after turn-1 assistant (elapsed={elapsed:.2f}s)",
+)
+
+bad_fx_root = tmp / "bad_fixtures"
+bad_fx = bad_fx_root / "broken"
+bad_fx.mkdir(parents=True, exist_ok=True)
+(bad_fx / "setup.sh").write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
+res_bad_fx = fitness._run_one_trigger("fix bug", "desc", "fixing-bugs", timeout=5, model="", fixture_dir=str(bad_fx))
+check(res_bad_fx is None, "fitness _run_one_trigger returns None when fixture setup.sh exits non-zero (I-8)")
+
+# cmd_triggers warmup safety on FileNotFoundError & model forwarding
+warm_eval = tmp / "warm_triggers.json"
+warm_eval.write_text('[{"query": "q", "should_trigger": false}]', encoding="utf-8")
+empty_bin = tmp / "empty_bin"
+empty_bin.mkdir(exist_ok=True)
+os.environ["PATH"] = str(empty_bin)
+try:
+    rc_no_cli = fitness.cmd_triggers(SimpleNamespace(
+        skill="fixing-bugs", eval_set=str(warm_eval), runs=1, timeout=2,
+        workers=1, fixtures_root="", model="claude-sonnet-test", skip_warmup=False,
+    ))
+finally:
+    os.environ["PATH"] = old_path
+check(rc_no_cli == 1, "fitness cmd_triggers warmup handles missing claude binary (FileNotFoundError) cleanly (I-8)")
+
+warm_log = tmp / "warm_model.log"
+warm_bin = tmp / "warm_bin"
+warm_bin.mkdir(exist_ok=True)
+(warm_bin / "claude").write_text(
+    "#!/usr/bin/env python3\n"
+    "import json, os, sys\n"
+    f"open({str(warm_log)!r}, 'a', encoding='utf-8').write(' '.join(sys.argv[1:]) + '\\n')\n"
+    "if 'stream-json' in sys.argv:\n"
+    '    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}))\n'
+    '    print(json.dumps({"type": "result", "is_error": False, "result": "ok"}))\n'
+    "else:\n"
+    '    print(json.dumps({"is_error": False, "result": "OK"}))\n',
+    encoding="utf-8",
+)
+(warm_bin / "claude").chmod(0o755)
+os.environ["PATH"] = f"{warm_bin}{os.pathsep}{old_path}"
+try:
+    rc_warm_ok = fitness.cmd_triggers(SimpleNamespace(
+        skill="fixing-bugs", eval_set=str(warm_eval), runs=1, timeout=5,
+        workers=1, fixtures_root="", model="custom-warmup-model", skip_warmup=False,
+    ))
+finally:
+    os.environ["PATH"] = old_path
+warm_lines = warm_log.read_text(encoding="utf-8").splitlines()
+check(
+    rc_warm_ok == 0 and any("Reply OK" in ln and "--model custom-warmup-model" in ln for ln in warm_lines),
+    "fitness cmd_triggers warmup forwards --model when args.model is set (I-8)",
+)
+
+# cmd_round upfront --skills validation BEFORE preflight_cli
+preflight_called = False
+orig_preflight = fitness.preflight_cli
+def _spy_preflight(model=""):
+    global preflight_called
+    preflight_called = True
+    return True, "ok"
+fitness.preflight_cli = _spy_preflight
+try:
+    rc_bad_round = fitness.cmd_round(SimpleNamespace(
+        skills="fixing-bugs,not-a-real-skill",
+        fitness_root=str(tmp),
+        phase="all", runs=1, timeout=5, compliance_timeout=5, workers=1, model="", locale="en",
+    ))
+finally:
+    fitness.preflight_cli = orig_preflight
+check(
+    rc_bad_round == 2 and not preflight_called,
+    "fitness cmd_round validates --skills and exits 2 BEFORE calling preflight_cli (I-8)",
+)
+
 # ── D. compliance.py trace builder, >24KB FINAL ANSWER preservation, judge parser, supporting-file staging ──
 stream_lines = "\n".join([
     json.dumps({"type": "assistant", "message": {"content": [
@@ -230,6 +330,56 @@ check(
 compliance._rmtree_force(str(scratch_git))
 check(not scratch_git.exists(), "compliance _rmtree_force cleans up read-only staged directory")
 
+# ── D2. compliance.py safe --baseline supporting-file staging (C-2) & _fixture_scratch cleanup (I-8) ──
+c_skill_dir = str(root / "skills" / "en" / "continuous-work-mode")
+loose_dir = tmp / "loose_baseline_dir"
+loose_dir.mkdir(parents=True, exist_ok=True)
+(loose_dir / "prev.md").write_text("# Old variant\n", encoding="utf-8")
+(loose_dir / "proposed_SKILL.md").write_text("# Staged variant\n", encoding="utf-8")
+(loose_dir / "SECRET_SIBLING_CANARY.txt").write_text("do not copy", encoding="utf-8")
+
+ded_dir = tmp / "dedicated_baseline_skill"
+ded_dir.mkdir(parents=True, exist_ok=True)
+(ded_dir / "SKILL.md").write_text("# Dedicated SKILL.md\n", encoding="utf-8")
+(ded_dir / "custom_support.md").write_text("custom support", encoding="utf-8")
+
+tmp_root_skill = pathlib.Path(_tempfile.gettempdir()) / f"SKILL.md"
+# Also test path directly inside tempfile.gettempdir() without leaving files behind
+check(
+    compliance._resolve_baseline_support_dir(str(loose_dir / "prev.md"), c_skill_dir) == c_skill_dir
+    and compliance._resolve_baseline_support_dir(str(loose_dir / "proposed_SKILL.md"), c_skill_dir) == c_skill_dir
+    and compliance._resolve_baseline_support_dir(str(tmp_root_skill), c_skill_dir) == c_skill_dir
+    and compliance._resolve_baseline_support_dir("/tmp/SKILL.md", c_skill_dir) == c_skill_dir
+    and compliance._resolve_baseline_support_dir("/tmp/prev.md", c_skill_dir) == c_skill_dir
+    and compliance._resolve_baseline_support_dir(str(ded_dir / "SKILL.md"), c_skill_dir) == str(ded_dir),
+    "compliance _resolve_baseline_support_dir falls back to skill_dir for non-SKILL.md or /tmp root baselines (C-2)",
+)
+
+scratch_base = tmp / "baseline_stage_check"
+scratch_base.mkdir(parents=True, exist_ok=True)
+resolved_sup = compliance._resolve_baseline_support_dir(str(loose_dir / "prev.md"), c_skill_dir)
+ref_base = compliance._stage_supporting_files(resolved_sup, str(scratch_base))
+check(
+    (pathlib.Path(ref_base) / "checkpoint.sh").is_file()
+    and (pathlib.Path(ref_base) / "installing-the-gate.md").is_file()
+    and not (pathlib.Path(ref_base) / "SECRET_SIBLING_CANARY.txt").exists(),
+    "compliance --baseline prev.md stages real skill_dir supporting files and never copies sibling files (C-2)",
+)
+compliance._rmtree_force(str(scratch_base))
+
+# _fixture_scratch check=True & zero /tmp/omnipowers_compliance_* leaks on broken setup.sh
+before_leaks = set(pathlib.Path(_tempfile.gettempdir()).glob("omnipowers_compliance_*"))
+raised_fx = False
+try:
+    compliance._fixture_scratch(str(bad_fx_root), "broken")
+except subprocess.CalledProcessError:
+    raised_fx = True
+after_leaks = set(pathlib.Path(_tempfile.gettempdir()).glob("omnipowers_compliance_*")) - before_leaks
+check(
+    raised_fx and not after_leaks,
+    "compliance _fixture_scratch raises on failing setup.sh (check=True) and cleans up scratch dir without leaking (I-8)",
+)
+
 # ── E. optimize.py deterministic session_id split, relevance digest text, and candidate style gate ──
 tasks_sample = [
     SimpleNamespace(id=f"task_{i}", source_sessions=[f"sess_{i // 3}"], origin="real", split="train")
@@ -278,6 +428,139 @@ good_cand = root / "skills" / "en" / "brainstorming" / "SKILL.md"
 ok_good_flag, good_errs = optimize.validate_candidate_skill(str(good_cand), "en", "brainstorming")
 check(ok_good_flag and not good_errs, "optimize validate_candidate_skill accepts compliant live SKILL.md")
 
+# ── E2. optimize.py 3-session val/test rebalance preserving train (I-5) + full candidate validation & stale index pop (I-6) ──
+three_sess_ok = True
+for s_seed in range(60):
+    t3 = [SimpleNamespace(id=f"t_{i}", session_id=f"s_{i}", origin="real", split="train") for i in range(3)]
+    optimize.assign_session_splits(t3, val_fraction=0.34, test_fraction=0.20, holdout_fraction=0.34, seed=s_seed)
+    if {t.split for t in t3} != {"train", "val", "test"}:
+        three_sess_ok = False
+        break
+check(
+    three_sess_ok,
+    "optimize assign_session_splits with 3 sessions and val_fraction>0, test_fraction>0 never empties train across 60 seeds (I-5)",
+)
+
+t_no_val = [SimpleNamespace(id=f"nv_{i}", session_id=f"nv_s_{i}", origin="real", split="train") for i in range(4)]
+optimize.assign_session_splits(t_no_val, val_fraction=0.0, test_fraction=0.5, holdout_fraction=0.34, seed=42)
+nv_splits = {t.split for t in t_no_val}
+check(
+    "val" not in nv_splits and "train" in nv_splits and "test" in nv_splits,
+    "optimize assign_session_splits respects explicit val_fraction=0.0 without holdout_fraction overriding it (I-5)",
+)
+
+# Candidate validation: duplicate keys, YAML indicators, BCP 14 note, and @<file> pointer check against skills_dir
+BCP14_EN = "> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY, OPTIONAL — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized."
+
+dup_cand = tmp / "dup_SKILL.md"
+dup_cand.write_text(f"---\nname: brainstorming\nname: brainstorming\ndescription: Valid\n---\n\n{BCP14_EN}\n", encoding="utf-8")
+ok_dup, errs_dup = optimize.validate_candidate_skill(str(dup_cand), "en", "brainstorming")
+check(not ok_dup and any("duplicate" in e for e in errs_dup), "optimize rejects duplicate frontmatter keys (I-6)")
+
+ind_ok = True
+for ind in ("[", "{", "*", "&", "!", "|", ">", "%", "@", "`"):
+    ind_cand = tmp / "ind_SKILL.md"
+    ind_cand.write_text(f"---\nname: brainstorming\ndescription: {ind}unquoted\n---\n\n{BCP14_EN}\n", encoding="utf-8")
+    ok_i, _ = optimize.validate_candidate_skill(str(ind_cand), "en", "brainstorming")
+    if ok_i:
+        ind_ok = False
+        break
+check(ind_ok, "optimize rejects unquoted leading YAML indicators [ { * & ! | > % @ ` (I-6)")
+
+no_bcp_cand = tmp / "nobcp_SKILL.md"
+no_bcp_cand.write_text("---\nname: brainstorming\ndescription: Valid\n---\n\n- Task starts → you MUST act.\n", encoding="utf-8")
+ok_nb, errs_nb = optimize.validate_candidate_skill(str(no_bcp_cand), "en", "brainstorming")
+check(not ok_nb and any("BCP 14" in e for e in errs_nb), "optimize rejects candidate missing canonical 10-keyword BCP 14 note (I-6)")
+
+ptr_bad_cand = tmp / "ptr_bad_SKILL.md"
+ptr_bad_cand.write_text(
+    f"---\nname: brainstorming\ndescription: Valid\n---\n\n{BCP14_EN}\n\n- Condition → read `@nonexistent-helper.md` and apply it.\n",
+    encoding="utf-8",
+)
+ok_pb, errs_pb = optimize.validate_candidate_skill(str(ptr_bad_cand), "en", "brainstorming")
+ptr_good_cand = tmp / "ptr_good_SKILL.md"
+ptr_good_cand.write_text(
+    f"---\nname: brainstorming\ndescription: Valid\n---\n\n{BCP14_EN}\n\n- Condition → read `@design-it-twice.md` and apply it.\n",
+    encoding="utf-8",
+)
+ok_pg, errs_pg = optimize.validate_candidate_skill(str(ptr_good_cand), "en", "brainstorming")
+check(
+    not ok_pb and any("@nonexistent-helper.md" in e for e in errs_pb) and ok_pg and not errs_pg,
+    "optimize validates candidate @<file> pointers against skills/<locale>/<skill>/ directory (I-6)",
+)
+
+# Stale driver-index.json cleanup in cmd_run when candidate is rejected or unaccepted (I-6) + config fraction forwarding (I-5)
+import types as _types
+fake_so_dir = tmp / "fake_skillopt"
+fake_eval_dir = tmp / "fake_eval" / "brainstorming"
+fake_art_dir = tmp / "fake_skillopt_art"
+fake_eval_dir.mkdir(parents=True, exist_ok=True)
+fake_art_dir.mkdir(parents=True, exist_ok=True)
+(fake_eval_dir / "config.json").write_text('{"val_fraction": 0.34, "test_fraction": 0.20, "backend": "mock"}', encoding="utf-8")
+(fake_eval_dir / "tasks.json").write_text('{"reviewed": true, "tasks": []}', encoding="utf-8")
+
+captured_splits = {}
+pkg_so = _types.ModuleType("skillopt_sleep")
+mod_cfg = _types.ModuleType("skillopt_sleep.config")
+mod_cfg.load_config = lambda **kw: dict({"holdout_fraction": 0.34, "seed": 42, "max_tasks_per_night": 40}, **kw)
+mod_tf = _types.ModuleType("skillopt_sleep.tasks_file")
+mod_tf.load_tasks_file = lambda tf, holdout_fraction=0.34, seed=42: (
+    [SimpleNamespace(id=f"ct_{i}", session_id=f"cs_{i}", origin="real", split="train") for i in range(3)],
+    {"reviewed": True},
+)
+mod_mine = _types.ModuleType("skillopt_sleep.mine")
+mod_mine.filter_tasks_for_target = lambda pool, txt, p: pool
+mod_cyc = _types.ModuleType("skillopt_sleep.cycle")
+bad_stage_dir = fake_art_dir / "new_bad_staging"
+bad_stage_dir.mkdir(parents=True, exist_ok=True)
+(bad_stage_dir / "proposed_SKILL.md").write_text("---\nname: brainstorming\ndescription: Valid\n---\n# missing BCP14\n", encoding="utf-8")
+def _fake_cycle(scfg, seed_tasks, dry_run=False):
+    captured_splits["splits"] = {t.split for t in seed_tasks}
+    return SimpleNamespace(
+        staging_dir=str(bad_stage_dir),
+        report=SimpleNamespace(gate_action="accepted", accepted=True, n_tasks=len(seed_tasks), baseline_score=0.5, candidate_score=0.8),
+    )
+mod_cyc.run_sleep_cycle = _fake_cycle
+
+saved_mods = {k: sys.modules.get(k) for k in ("skillopt_sleep", "skillopt_sleep.config", "skillopt_sleep.tasks_file", "skillopt_sleep.mine", "skillopt_sleep.cycle")}
+orig_idx_path, orig_art_dir, orig_mock_env = optimize.INDEX_PATH, optimize.ARTIFACT_DIR, os.environ.get("OMNIPOWERS_OPTIMIZE_MOCK")
+try:
+    sys.modules["skillopt_sleep"] = pkg_so
+    sys.modules["skillopt_sleep.config"] = mod_cfg
+    sys.modules["skillopt_sleep.tasks_file"] = mod_tf
+    sys.modules["skillopt_sleep.mine"] = mod_mine
+    sys.modules["skillopt_sleep.cycle"] = mod_cyc
+    optimize.ARTIFACT_DIR = str(fake_art_dir)
+    optimize.INDEX_PATH = str(fake_art_dir / "driver-index.json")
+    os.environ["OMNIPOWERS_OPTIMIZE_MOCK"] = "1"
+    optimize._write_index({"brainstorming": "/stale/old/staging", "fixing-bugs": "/keep/other"})
+    rc_opt_run = optimize.cmd_run(SimpleNamespace(
+        locale="en", eval_root=str(tmp / "fake_eval"), all_skills=False,
+        skill="brainstorming", backend="mock", model="", dry=False,
+        source="", lookback_hours=None, max_tasks=None, jobs=1, pool="", progress=False, json=True,
+    ))
+    updated_idx = optimize._read_index()
+finally:
+    optimize.INDEX_PATH, optimize.ARTIFACT_DIR = orig_idx_path, orig_art_dir
+    if orig_mock_env is None:
+        os.environ.pop("OMNIPOWERS_OPTIMIZE_MOCK", None)
+    else:
+        os.environ["OMNIPOWERS_OPTIMIZE_MOCK"] = orig_mock_env
+    for k, v in saved_mods.items():
+        if v is None:
+            sys.modules.pop(k, None)
+        else:
+            sys.modules[k] = v
+
+check(
+    rc_opt_run == 0
+    and "brainstorming" not in updated_idx
+    and updated_idx.get("fixing-bugs") == "/keep/other"
+    and not bad_stage_dir.exists()
+    and captured_splits.get("splits") == {"train", "val", "test"},
+    "optimize cmd_run forwards val/test fractions to assign_session_splits and pops stale driver-index entry on rejected candidate (I-5, I-6)",
+)
+
 # ── F. Hardened style_gate.py, style_gate_zh.py, frontmatter, and locale_parity.py ──
 en_fence_test = tmp / "en_fence.md"
 en_fence_test.write_text(
@@ -313,6 +596,37 @@ zh_words = [w for _, w, _ in zh_hits]
 check(
     "必须" in zh_words and "mid-sentence wrap" in zh_words and zh_words.count("必须") == 1,
     "style_gate_zh flags unquoted modal in frontmatter description (exempting quoted trigger) and comma-ending wrap",
+)
+
+# Inline ```code``` non-fence, multi-backtick code spans, and escaped quotes (I-9)
+en_inline_bt = tmp / "en_inline_bt.md"
+en_inline_bt.write_text(
+    f"---\nname: demo\ndescription: Demo\n---\n\n{BCP14_EN}\n\n"
+    "```inline_triple``` must not open a fence because we flag this line.\n"
+    'Use ``double `because` span`` and "escaped \\"try to\\" quote" where appropriate.\n',
+    encoding="utf-8",
+)
+bt_hits = style_gate.scan(en_inline_bt)
+bt_words = [w.lower() for _, w, _ in bt_hits]
+check(
+    len(bt_hits) == 2 and bt_words == ["because", "where appropriate"],
+    "style_gate treats inline ```code``` as non-fence and exempts multi-backtick spans + escaped quotes (I-9)",
+)
+
+zh_bq_wrap = tmp / "zh_bq_wrap.md"
+zh_bq_wrap.write_text(
+    "---\nname: demo\ndescription: 触发描述\n---\n\n"
+    "> 本文中全大写的规范关键词 MUST、MUST NOT、REQUIRED、SHALL、SHALL NOT、SHOULD、SHOULD NOT、RECOMMENDED、MAY、OPTIONAL 按 BCP 14（RFC 2119、RFC 8174）解释，且仅在全大写时具有规范含义。\n\n"
+    "> 引用第一行结束于代码 `foo()`\n"
+    "> 引用第二行继续写中文。\n\n"
+    "普通行结束于引号 \"ok\"，\n"
+    "下一行继续写中文。\n",
+    encoding="utf-8",
+)
+zh_bq_hits = style_gate_zh.scan(zh_bq_wrap)
+check(
+    [w for _, w, _ in zh_bq_hits] == ["mid-sentence wrap", "mid-sentence wrap"],
+    "style_gate_zh detects mid-sentence wraps inside blockquotes and after lines ending with inline code/quotes (I-9)",
 )
 
 # Synthetic locale_parity check: dangling @helper.sh, abbreviated BCP 14 note, missing README & skill-map entries
@@ -359,47 +673,57 @@ while IFS= read -r line; do
 done <<< "$py_out"
 [ "$py_rc" = 0 ] || bad "python unit test block exited $py_rc"
 
-# 5. Frontmatter stdlib parser hardening tests (forcing PyYAML absence via sys.modules['yaml']=None)
-fm_bad_cases="$(python3 - "$TMP_DIR" <<'PY'
-import pathlib, subprocess, sys
-tmp = pathlib.Path(sys.argv[1]) / "fm_cases"
+# 5. Frontmatter stdlib parser hardening tests (forcing PyYAML absence via OMNIPOWERS_NO_PYYAML=1, plus en CJK rejection)
+fm_bad_cases="$(python3 - "$OMNIPOWERS_ROOT" "$TMP_DIR" <<'PY'
+import os, pathlib, subprocess, sys
+root = pathlib.Path(sys.argv[1]).resolve()
+tmp = pathlib.Path(sys.argv[2]).resolve() / "fm_cases"
 
 cases = {
-    "unclosed_dq": '---\nname: demo\ndescription: "unclosed quote\n---\n',
-    "unescaped_inner": '---\nname: demo\ndescription: "hello "world" bad"\n---\n',
-    "garbage_line": '---\nname: demo\nnot a key value line\ndescription: ok\n---\n',
-    "trailing_colon": '---\nname: demo\ndescription: trailing bare colon:\n---\n',
-    "empty_quoted_desc": '---\nname: demo\ndescription: ""\n---\n',
+    "unclosed_dq": ("zh-CN", '---\nname: demo\ndescription: "unclosed quote\n---\n'),
+    "unescaped_inner": ("zh-CN", '---\nname: demo\ndescription: "hello "world" bad"\n---\n'),
+    "garbage_line": ("zh-CN", '---\nname: demo\nnot a key value line\ndescription: ok\n---\n'),
+    "trailing_colon": ("zh-CN", '---\nname: demo\ndescription: trailing bare colon:\n---\n'),
+    "empty_quoted_desc": ("zh-CN", '---\nname: demo\ndescription: ""\n---\n'),
+    "duplicate_key": ("en", '---\nname: demo\nname: demo\ndescription: ok\n---\n'),
+    "en_cjk_desc": ("en", '---\nname: demo\ndescription: "Trigger when user says 修复"\n---\n'),
 }
 
-# Extract the stdlib validation logic by running a fake skills tree through test-frontmatter.sh
+tf_src = (root / "tests" / "test-frontmatter.sh").read_text(encoding="utf-8")
 all_caught = True
-for cname, content in cases.items():
+for cname, (loc, content) in cases.items():
     fake_root = tmp / cname
-    sk_dir = fake_root / "skills" / "zh-CN" / "demo"
+    sk_dir = fake_root / "skills" / loc / "demo"
     (fake_root / "tests").mkdir(parents=True)
     sk_dir.mkdir(parents=True)
     (sk_dir / "SKILL.md").write_text(content, encoding="utf-8")
-    # Copy test-frontmatter.sh and force --no-pyyaml inside validate_one
-    tf_src = pathlib.Path("tests/test-frontmatter.sh").read_text(encoding="utf-8")
-    tf_no_yaml = tf_src.replace('validate_one "$md" "$name"', 'validate_one "$md" "$name" --no-pyyaml')
     tf_path = fake_root / "tests" / "test-frontmatter.sh"
-    tf_path.write_text(tf_no_yaml, encoding="utf-8")
-    proc = subprocess.run(["bash", str(tf_path)], capture_output=True, text=True)
-    if proc.returncode == 0 or "zh-CN/demo" not in proc.stdout:
-        print(f"FAIL:{cname}:rc={proc.returncode}:out={proc.stdout.strip()}")
-        all_caught = False
+    tf_path.write_text(tf_src, encoding="utf-8")
+    for no_yaml in ("0", "1"):
+        env = dict(os.environ)
+        if no_yaml == "1":
+            env["OMNIPOWERS_NO_PYYAML"] = "1"
+        else:
+            env.pop("OMNIPOWERS_NO_PYYAML", None)
+        proc = subprocess.run(["bash", str(tf_path)], capture_output=True, text=True, env=env)
+        expected_label = f"{loc}/demo"
+        if proc.returncode == 0 or expected_label not in proc.stdout:
+            print(f"FAIL:{cname}(no_yaml={no_yaml}):rc={proc.returncode}:out={proc.stdout.strip()}")
+            all_caught = False
+            break
     else:
         print(f"PASS:{cname}")
 sys.exit(0 if all_caught else 1)
 PY
 )"
+fm_rc=$?
 while IFS= read -r line; do
   case "$line" in
-    PASS:*) ok "frontmatter stdlib parser (no PyYAML) rejects ${line#PASS:} and prints locale/name" ;;
-    FAIL:*) bad "frontmatter stdlib parser missed ${line#FAIL:}" ;;
+    PASS:*) ok "frontmatter validator rejects ${line#PASS:} and prints locale/name" ;;
+    FAIL:*) bad "frontmatter validator missed ${line#FAIL:}" ;;
   esac
 done <<< "$fm_bad_cases"
+[ "$fm_rc" = 0 ] || bad "frontmatter python test block exited $fm_rc"
 
 # 6. End-to-end subprocess tests with a stub `claude` binary (zero network/API calls)
 FAKE_BIN="$TMP_DIR/fake_bin"
@@ -410,6 +734,9 @@ ARGS_LOG="$TMP_DIR/claude_args.log"
 cat > "$FAKE_BIN/claude" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${FAKE_CLAUDE_LOG}"
+if [ -n "${FAKE_REF_LOG:-}" ] && [ -d ".omnipowers-skill-ref" ]; then
+  ls -1 ".omnipowers-skill-ref" | paste -sd ',' - >> "${FAKE_REF_LOG}"
+fi
 if [ "${FAKE_CLAUDE_MODE:-ok}" = "error" ]; then
   printf '{"type":"result","is_error":true,"result":"api failure"}\n'
   exit 0
@@ -460,5 +787,28 @@ HOME="$FAKE_HOME" PATH="$FAKE_BIN:$PATH" FAKE_CLAUDE_LOG="$ARGS_LOG" FAKE_CLAUDE
   python3 "$OMNIPOWERS_ROOT/scripts/compliance.py" run --skill fixing-bugs --scenarios "$SCEN_JSON" --runs 1 --workers 1 --skip-warmup >/dev/null 2>&1
 rc_comp_inv=$?
 [ "$rc_comp_inv" = 1 ] && ok "compliance.py exits 1 when all runs are invalid" || bad "compliance.py exited $rc_comp_inv on all-invalid"
+
+# 6c. fitness.py round --skills bogus exits 2 before preflight_cli invokes claude
+: > "$ARGS_LOG"
+HOME="$FAKE_HOME" PATH="$FAKE_BIN:$PATH" FAKE_CLAUDE_LOG="$ARGS_LOG" \
+  python3 "$OMNIPOWERS_ROOT/scripts/fitness.py" round --skills "fixing-bugs,bogus-nonexistent" --fitness-root "$TMP_DIR" >/dev/null 2>&1
+rc_round_bad=$?
+[ "$rc_round_bad" = 2 ] && [ ! -s "$ARGS_LOG" ] \
+  && ok "fitness.py round exits 2 on unknown --skills without calling preflight_cli" \
+  || bad "fitness.py round exited $rc_round_bad or invoked claude ($(wc -c < "$ARGS_LOG") bytes)"
+
+# 6d. compliance.py --baseline <tmp>/prev.md stages real skill_dir supporting files without copying sibling tmp files
+PREV_BASE="$TMP_DIR/prev.md"
+REF_LOG="$TMP_DIR/ref_files.log"
+printf '# Baseline variant referencing @checkpoint.sh\n' > "$PREV_BASE"
+: > "$REF_LOG"
+HOME="$FAKE_HOME" PATH="$FAKE_BIN:$PATH" FAKE_CLAUDE_LOG="$ARGS_LOG" FAKE_REF_LOG="$REF_LOG" FAKE_CLAUDE_MODE="ok" \
+  python3 "$OMNIPOWERS_ROOT/scripts/compliance.py" run --skill continuous-work-mode --baseline "$PREV_BASE" --scenarios "$SCEN_JSON" --runs 1 --workers 1 --skip-warmup >/dev/null 2>&1
+rc_base_ok=$?
+ref_logged="$(cat "$REF_LOG")"
+[ "$rc_base_ok" = 0 ] \
+  && assert_contains "$ref_logged" "checkpoint\\.sh" "compliance.py --baseline prev.md stages checkpoint.sh in control arm (C-2)" \
+  || bad "compliance.py --baseline prev.md exited $rc_base_ok"
+assert_not_contains "$ref_logged" "triggers\\.json|compliance\\.json|prev\\.md" "compliance.py --baseline prev.md does not copy sibling directory files (C-2)"
 
 summary

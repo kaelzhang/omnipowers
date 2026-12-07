@@ -25,9 +25,11 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import uuid
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -279,6 +281,21 @@ def _compute_trigger_metrics(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+def _rmtree_force(path: str) -> None:
+    def _onerror(func, p, _exc_info):
+        try:
+            parent = os.path.dirname(p)
+            if parent and os.path.exists(parent):
+                os.chmod(parent, stat.S_IRWXU)
+            os.chmod(p, stat.S_IRWXU)
+            func(p)
+        except Exception:  # noqa: BLE001
+            pass
+
+    if os.path.exists(path):
+        shutil.rmtree(path, onerror=_onerror)
+
+
 def _run_one_trigger(query: str, description: str, skill_name: str, timeout: int, model: str,
                      fixture_dir: str = "", accept: list | None = None) -> Optional[bool]:
     """One clean-room trigger run: does the DESCRIPTION get the model to invoke
@@ -293,8 +310,11 @@ def _run_one_trigger(query: str, description: str, skill_name: str, timeout: int
             shutil.copytree(fixture_dir, scratch, dirs_exist_ok=True)
             setup = os.path.join(scratch, "setup.sh")
             if os.path.isfile(setup):
-                subprocess.run(["bash", "setup.sh"], cwd=scratch,
-                               capture_output=True, timeout=30)
+                try:
+                    subprocess.run(["bash", "setup.sh"], cwd=scratch,
+                                   capture_output=True, timeout=30, check=True)
+                except (subprocess.SubprocessError, OSError):
+                    return None
                 os.unlink(setup)
         cdir = os.path.join(scratch, ".claude", "commands")
         os.makedirs(cdir, exist_ok=True)
@@ -320,15 +340,31 @@ def _run_one_trigger(query: str, description: str, skill_name: str, timeout: int
         if model:
             cmd += ["--model", model]
         env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                cwd=scratch, env=env, text=True)
+        try:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    cwd=scratch, env=env, text=True)
+        except OSError:
+            return None
         deadline = _t.time() + timeout
         saw_assistant = False
+        timed_out = False
+
+        def _on_timeout() -> None:
+            nonlocal timed_out
+            timed_out = True
+            try:
+                proc.kill()
+            except OSError:
+                pass
+
+        timer = threading.Timer(timeout, _on_timeout)
+        timer.daemon = True
+        timer.start()
         try:
             assert proc.stdout is not None
             for line in proc.stdout:
-                if _t.time() > deadline:
-                    break
+                if timed_out or _t.time() > deadline:
+                    return None
                 line = line.strip()
                 if not line:
                     continue
@@ -347,14 +383,20 @@ def _run_one_trigger(query: str, description: str, skill_name: str, timeout: int
                     if e.get("is_error") or e.get("api_error_status") or \
                        "limit" in str(e.get("result", "")).lower()[:200]:
                         return None
+            if timed_out or _t.time() > deadline:
+                return None
             return False if saw_assistant else None
         except Exception:
             return None
         finally:
-            proc.kill()
+            timer.cancel()
+            try:
+                proc.kill()
+            except OSError:
+                pass
             proc.wait()
     finally:
-        shutil.rmtree(scratch, ignore_errors=True)
+        _rmtree_force(scratch)
 
 
 def _skill_installed_anywhere(skill_name: str) -> bool:
@@ -427,11 +469,19 @@ def cmd_triggers(args) -> int:
 
     if not getattr(args, "skip_warmup", False):
         with tempfile.TemporaryDirectory(prefix="omnipowers_warm_") as warm_dir:
-            subprocess.run(
-                ["claude", "-p", "Reply OK", "--output-format", "json", "--setting-sources", "project"],
-                cwd=warm_dir, capture_output=True, timeout=90,
-                env={k: v for k, v in os.environ.items() if k != "CLAUDECODE"},
-            )
+            warm_cmd = [
+                "claude", "-p", "Reply OK", "--output-format", "json", "--setting-sources", "project",
+            ]
+            if getattr(args, "model", ""):
+                warm_cmd += ["--model", args.model]
+            try:
+                subprocess.run(
+                    warm_cmd,
+                    cwd=warm_dir, capture_output=True, timeout=90,
+                    env={k: v for k, v in os.environ.items() if k != "CLAUDECODE"},
+                )
+            except (FileNotFoundError, subprocess.TimeoutExpired):
+                pass
 
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
         rows = list(ex.map(eval_case, zip(cases, case_fixtures)))
@@ -550,12 +600,25 @@ LARGE_SKILL_BYTES = 12000
 
 def cmd_round(args) -> int:
     """Run a whole fitness review: preflight, trigger evals, behavioral A/B."""
+    if args.skills:
+        skills = [s.strip() for s in args.skills.split(",") if s.strip()]
+        if not skills:
+            print("fitness.py: --skills produced an empty skill list", file=sys.stderr)
+            return 2
+        missing = [
+            s for s in skills
+            if os.path.basename(s) != s or not os.path.isfile(os.path.join(SKILLS_DIR, s, "SKILL.md"))
+        ]
+        if missing:
+            print(f"fitness.py: unknown skill(s): {', '.join(missing)}", file=sys.stderr)
+            return 2
+    else:
+        skills = sorted(d for d in os.listdir(SKILLS_DIR)
+                        if os.path.isfile(os.path.join(SKILLS_DIR, d, "SKILL.md")))
+
     root = args.fitness_root or os.environ.get("OMNIPOWERS_FITNESS_ROOT", "")
     if not root or not os.path.isdir(root):
         sys.exit("fitness.py: pass --fitness-root or set OMNIPOWERS_FITNESS_ROOT")
-    skills = ([s.strip() for s in args.skills.split(",") if s.strip()] if args.skills
-              else sorted(d for d in os.listdir(SKILLS_DIR)
-                          if os.path.isfile(os.path.join(SKILLS_DIR, d, "SKILL.md"))))
 
     print("[round] preflight: checking the CLI can reach the API ...", flush=True)
     ok, detail = preflight_cli(args.model)

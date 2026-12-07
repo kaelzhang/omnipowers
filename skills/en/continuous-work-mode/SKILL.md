@@ -40,7 +40,7 @@ repo=<path to another repo to watch>         # optional, repeatable
 ## Goal Discipline & Checkpoint Order
 
 - The mode is armed → you MUST NOT ask whether to continue, keep, pause, or end the mode; when the user changes the goal (or accepts a new goal you proposed under `confirming-with-the-user`), you MUST rewrite `goal=` and the acceptance list, and MUST NOT mutate the sentinel on an unanswered proposal or end a round solely to propose new scope while open items remain unblocked.
-- At a task return or before ending a round → read or run `@checkpoint.sh` from this skill's directory (or the installed gate path).
+- At a task return or before ending a round → read `@checkpoint.sh` and apply it.
 - Before reading returned reports in depth or writing your reply → you MUST run the checkpoint command first, then run the Dispatch Block of `keeping-work-in-flight` against open acceptance items and checkpoint findings while counting still-running work yourself.
 
 ## Permitted Round Ends & Disarming
@@ -49,7 +49,7 @@ Permitted round end — delivery of the goal with all acceptance items checked (
 
 - The mode is armed → you MUST NOT end a round outside the permitted round ends, on a progress summary or intermediate task completion, or to ask any question `confirming-with-the-user` forbids asking.
 - A checkpoint finding cannot be cleared and the gate lets the round through → you MUST name that finding explicitly in your report rather than leaving it silent.
-- All acceptance items are checked, `deadline=` expires, the user ends the mode, `managed-mode` exits, or the conversation shifts to an unrelated task → you MUST disarm in that same round (removing the sentinel, `.omnipowers/continuous-mode.owner`, `.omnipowers/continuous-gate.last`, the hook registration, and the installed gate script), MUST NOT promote non-goal checkpoint findings into the acceptance list without user approval, and MUST NOT ask whether to keep the mode on.
+- All acceptance items are checked, `deadline=` expires, the user ends the mode, `managed-mode` exits, or the conversation shifts to an unrelated task → you MUST disarm in that same round (removing the sentinel, `.omnipowers/continuous-mode.owner`, `.omnipowers/continuous-gate*.last`, the hook registration, and the installed gate script), MUST NOT promote non-goal checkpoint findings into the acceptance list without user approval, and MUST NOT ask whether to keep the mode on.
 
 ## Red Flags — STOP
 

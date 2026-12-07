@@ -5,7 +5,7 @@
 ## 轮次结束闸门契约
 
 - 启用连续工作模式时 → 你 MUST 直接安装闸门而不额外请求许可，在确认启用时 MUST 点明所修改的配置文件，且 MUST NOT 安装无条件阻塞的闸门变体。
-- 每种宿主闸门安装结果 MUST 在轮次结束前运行、在拒绝时阻止结束轮次、将打印的发现项送达 agent，并在相同状态重复触发时自动放行以避免死锁。
+- 在任何宿主上安装闸门时 → 安装结果 MUST 在轮次结束前运行、在拒绝时阻止结束轮次、将打印的发现项送达 agent，并在相同状态重复触发时自动放行以避免死锁。
 
 ## Claude Code（`.claude/settings.local.json`）
 
@@ -45,4 +45,4 @@
 ## 无轮次结束 Hook 的宿主与移除闸门
 
 - 宿主不提供轮次结束 hook 机制时 → 你 MUST NOT 声称模式已有机制保障，改为每次结束轮次前手动运行 `checkpoint.sh`。
-- 停用模式时 → 你 MUST 在同一步直接移除 hook 注册项、已安装的 `checkpoint.sh` 以及 `.omnipowers/continuous-mode`、`.omnipowers/continuous-mode.owner` 和 `.omnipowers/continuous-gate.last` 而不请求许可，配置文件为空时 MUST 删除配置文件与你创建的空 hooks 目录，且闸门 MUST NOT 在模式结束后继续残留。
+- 停用模式时 → 你 MUST 在同一步直接移除 hook 注册项、已安装的 `checkpoint.sh` 以及 `.omnipowers/continuous-mode`、`.omnipowers/continuous-mode.owner` 和 `.omnipowers/continuous-gate*.last` 而不请求许可，配置文件为空时 MUST 删除配置文件与你创建的空 hooks 目录，且闸门 MUST NOT 在模式结束后继续残留。

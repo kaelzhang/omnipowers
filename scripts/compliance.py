@@ -246,6 +246,25 @@ def _build_skill_prompt(skill_text: str, user_prompt: str, ref_dir: str = "") ->
     )
 
 
+def _resolve_baseline_support_dir(baseline_path: str, skill_dir: str) -> str:
+    """Stage supporting files from baseline's dir only when baseline is a dedicated SKILL.md outside temp root."""
+    abs_base = os.path.abspath(baseline_path)
+    base_dir = os.path.dirname(abs_base)
+    tmp_roots = {
+        os.path.abspath(tempfile.gettempdir()),
+        os.path.realpath(tempfile.gettempdir()),
+        "/tmp",
+        os.path.realpath("/tmp"),
+    }
+    if (
+        os.path.basename(abs_base) == "SKILL.md"
+        and base_dir not in tmp_roots
+        and os.path.realpath(base_dir) not in tmp_roots
+    ):
+        return base_dir
+    return skill_dir
+
+
 def _fixture_scratch(fixtures_root: str, fixture: str) -> str:
     scratch = tempfile.mkdtemp(prefix="omnipowers_compliance_")
     if fixture:
@@ -253,11 +272,21 @@ def _fixture_scratch(fixtures_root: str, fixture: str) -> str:
         if not os.path.isdir(src):
             _rmtree_force(scratch)
             sys.exit(f"compliance.py: fixture not found: {src}")
-        shutil.copytree(src, scratch, dirs_exist_ok=True)
-        setup = os.path.join(scratch, "setup.sh")
-        if os.path.isfile(setup):
-            subprocess.run(["bash", "setup.sh"], cwd=scratch, capture_output=True, timeout=30)
-            os.unlink(setup)
+        try:
+            shutil.copytree(src, scratch, dirs_exist_ok=True)
+            setup = os.path.join(scratch, "setup.sh")
+            if os.path.isfile(setup):
+                subprocess.run(
+                    ["bash", "setup.sh"],
+                    cwd=scratch,
+                    capture_output=True,
+                    timeout=30,
+                    check=True,
+                )
+                os.unlink(setup)
+        except BaseException:
+            _rmtree_force(scratch)
+            raise
     return scratch
 
 
@@ -363,11 +392,11 @@ def cmd_run(args) -> int:
               file=sys.stderr)
 
     baseline_text = ""
-    baseline_dir = ""
+    baseline_support_dir = ""
     if getattr(args, "baseline", ""):
         with open(args.baseline, encoding="utf-8") as f:
             baseline_text = f.read()
-        baseline_dir = os.path.dirname(os.path.abspath(args.baseline))
+        baseline_support_dir = _resolve_baseline_support_dir(args.baseline, skill_dir)
         print(f"[compliance] variant A/B: control arm carries {args.baseline}", flush=True)
 
     judge_model = getattr(args, "judge_model", "") or args.model
@@ -381,7 +410,10 @@ def cmd_run(args) -> int:
         try:
             if arm == "control":
                 if baseline_text:
-                    ref_dir = _stage_supporting_files(baseline_dir, scratch) if baseline_dir else ""
+                    ref_dir = (
+                        _stage_supporting_files(baseline_support_dir, scratch)
+                        if baseline_support_dir else ""
+                    )
                     prompt = _build_skill_prompt(baseline_text, sc["prompt"], ref_dir)
                 else:
                     prompt = sc["prompt"]

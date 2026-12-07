@@ -7,12 +7,12 @@ DIR="$(cd "$(dirname "$0")/.." && pwd)"
 echo "== frontmatter =="
 fail=0; ran=0
 
-validate_one() { # <md_path> <expected_name> [--no-pyyaml]
-  python3 - "$1" "$2" "${3:-}" <<'PY'
-import sys, re
+validate_one() { # <md_path> <expected_name> <locale> [--no-pyyaml]
+  python3 - "$1" "$2" "$3" "${4:-}" <<'PY'
+import os, sys, re
 
-path, dirname, flag = sys.argv[1], sys.argv[2], sys.argv[3]
-if flag == "--no-pyyaml":
+path, dirname, locale, flag = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+if flag == "--no-pyyaml" or os.environ.get("OMNIPOWERS_NO_PYYAML") == "1":
     sys.modules["yaml"] = None  # force stdlib YAML-subset parser
 
 src = open(path, encoding="utf-8").read().replace("\r\n", "\n")
@@ -121,8 +121,11 @@ for k in ("name", "description"):
         print(f"missing '{k}'"); sys.exit(1)
 if str(d["name"]).strip() != dirname:
     print(f"name '{d['name']}' does not match directory '{dirname}'"); sys.exit(1)
-if not str(d["description"]).strip():
+desc = str(d["description"]).strip()
+if not desc:
     print("description is empty"); sys.exit(1)
+if locale == "en" and re.search(r"[\u3400-\u9fff\uf900-\ufaff]", desc):
+    print("English description contains CJK characters"); sys.exit(1)
 PY
 }
 
@@ -132,8 +135,15 @@ for md in "$DIR"/skills/*/*/SKILL.md; do
   locale="$(basename "$(dirname "$(dirname "$md")")")"
   label="$locale/$name"
   ran=$((ran + 1))
-  out="$(validate_one "$md" "$name")"
-  if [ -n "$out" ]; then echo "  ✗ $label — $out"; fail=1; else echo "  ✓ $label"; fi
+  if ! out="$(validate_one "$md" "$name" "$locale" 2>&1)"; then
+    echo "  ✗ $label — ${out:-validation crashed}"
+    fail=1
+  elif [ -n "$out" ]; then
+    echo "  ✗ $label — $out"
+    fail=1
+  else
+    echo "  ✓ $label"
+  fi
 done
 
 echo "  → checked=$ran failed=$fail"

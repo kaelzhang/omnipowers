@@ -5,7 +5,7 @@
 ## Stop-Time Gate Contract
 
 - Arming continuous work mode → you MUST install the gate without asking for extra permission, MUST name the config file changed when confirming arming, and MUST NOT install a gate variant that blocks unconditionally.
-- Every host gate installation MUST run before the turn ends, block the stop on refusal, deliver printed findings back to the agent, and release repeated identical states without deadlocking.
+- Installing the gate on any host → the installation MUST run before the turn ends, block the stop on refusal, deliver printed findings back to the agent, and release repeated identical states without deadlocking.
 
 ## Claude Code (`.claude/settings.local.json`)
 
@@ -45,4 +45,4 @@
 ## Hosts Without Stop Hooks & Removal
 
 - The host provides no stop-time hook mechanism → you MUST NOT claim the mode is mechanized; run `checkpoint.sh` manually before every round end.
-- Disarming the mode → you MUST remove the hook registration, the installed `checkpoint.sh`, and `.omnipowers/continuous-mode`, `.omnipowers/continuous-mode.owner`, and `.omnipowers/continuous-gate.last` in the same step without asking permission, MUST delete the hook config file and hooks directory if left empty, and MUST NOT let the gate outlive the mode.
+- Disarming the mode → you MUST remove the hook registration, the installed `checkpoint.sh`, and `.omnipowers/continuous-mode`, `.omnipowers/continuous-mode.owner`, and `.omnipowers/continuous-gate*.last` in the same step without asking permission, MUST delete the hook config file and hooks directory if left empty, and MUST NOT let the gate outlive the mode.

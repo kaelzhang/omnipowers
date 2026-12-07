@@ -26,7 +26,8 @@ Technical approach decision — a high-reversal-cost structural choice: module o
 - Multiple pending decisions are independent of one another → you SHOULD group them into one numbered message so the user can settle all of them in a single turn.
 - One pending decision depends on the answer to an earlier decision → you MUST ask the upstream decision first and re-evaluate downstream items after the user replies.
 - Presenting any decision → you MUST follow `using-omnipowers` output-language rules, avoid unexplained internal jargon, label actionable options (`A` / `B` / `C`), state each option's concrete impact/trade-off, give a 1–2 sentence recommendation, and wait for the user's actual reply without answering for them.
-- The concrete artifact being decided on (a plan, report, or diff) was already written to a file or session artifact in this round → you MAY link that artifact and summarize only the decision-relevant points instead of reproducing the whole text inline; when no artifact file exists yet, state the concrete object in plain language.
+- The concrete artifact being decided on (a plan, report, or diff) was already written to a file or session artifact in this round → you MAY link that artifact and summarize only the decision-relevant points instead of reproducing the whole text inline.
+- No artifact file exists yet for the item being decided → you MUST describe the concrete object in plain language.
 - Presenting labelled options → you MAY use plain-language prose or the host's structured question UI when every option's impact and your recommendation remain explicit.
 
 ## Template

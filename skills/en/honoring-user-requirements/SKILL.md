@@ -44,7 +44,7 @@ Work ledger format:
 
 ## Loading, Appeals, and Pre-Completion Verification
 
-- At session start, after context compaction, or when starting new work → you MUST read existing standing and open work ledgers not yet read on their current file state in this session (and after compaction, original entrypoint rules) before acting, trusting verbatim file text over memory.
+- At conversation start, after context compaction, or when starting new work → you MUST read any existing standing-requirements document (`design-docs` role) and open `work-state` ledger resolved per `using-omnipowers` not yet read on their current file state in this session (and after compaction, original entrypoint rules) before acting, trusting verbatim file text over memory.
 - Writing a subagent brief → you MUST include only the concrete constraints affecting that subagent's owned scope rather than pasting the entire ledger.
 - You disagree with a requirement or find a better option → you MUST raise an appeal under `confirming-with-the-user` and record the answer before deviating.
 - Before claiming work is complete, fixed, or ready → you MUST verify every applicable standing rule, open work-ledger entry, and entrypoint requirement with concrete evidence, fixing any violation before making the claim.

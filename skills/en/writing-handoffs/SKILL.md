@@ -16,7 +16,7 @@ description: Use only when the user explicitly asks to hand off or compact this 
 
 ## Section Rules & Template
 
-- Authoring the handoff → you MUST include every section in the template below in order: `Goal` MUST state a stop condition readable alone; every `DONE` item MUST cite observed verification evidence while unverified items MUST be labeled `UNVERIFIED`; `Next steps` MUST be specific enough to start without re-deriving analysis; and `Suggested skills` is REQUIRED.
+- Authoring the handoff → you MUST include every section in the template below in order: `Goal` MUST state a stop condition readable alone; every `DONE` item MUST cite observed verification evidence while unverified items MUST be labeled `UNVERIFIED`; `Next steps` MUST be specific enough to start without re-deriving analysis; and `Suggested skills` MUST list each skill to invoke and its purpose.
 - Resuming from a handoff → the successor agent SHOULD invoke the listed `Suggested skills` for their stated purposes.
 
 ```markdown
@@ -51,4 +51,5 @@ description: Use only when the user explicitly asks to hand off or compact this 
 Handoff location — a `work-state` artifact resolved per `using-omnipowers` with fallback `.omnipowers/handoffs/YYYY-MM-DD-<purpose>.md` (`<purpose>` in kebab-case).
 
 - Before writing the handoff file to disk → you MUST scan for and redact all secrets, credentials, API keys, tokens, connection strings, and PII.
-- Work remains unfinished inside an isolated worktree → you MUST record the active worktree path and branch name in the handoff rather than merging unfinished work first, and MUST report the handoff file path to the user after writing.
+- Work remains unfinished inside an isolated worktree → you MUST record the active worktree path and branch name in the handoff rather than merging unfinished work first.
+- After writing any handoff → you MUST report the handoff file path to the user.

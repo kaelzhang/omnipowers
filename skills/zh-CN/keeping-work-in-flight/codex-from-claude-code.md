@@ -20,7 +20,8 @@ codex exec -m <model> -c model_reasoning_effort=<effort> -s <sandbox> -C <workdi
 
 ## 沙箱
 
-- 轮次仅读取文件时 → 你 SHOULD 使用 `-s read-only`；轮次写文件、构建或运行测试且不涉及受限系统调用时 → 你 SHOULD 使用 `-s workspace-write`，并在简报中要求 `ps` 或 `sysctl` 被拒时报告 `"cannot prove"`（绝不报告 `0`）。
+- 轮次仅读取文件时 → 你 SHOULD 使用 `-s read-only`；轮次写文件、构建或运行测试且不涉及受限系统调用时 → 你 SHOULD 使用 `-s workspace-write`。
+- 轮次在 `-s workspace-write` 下运行时 → 轮次简报 MUST 指示 Codex 在 `ps` 或 `sysctl` 被拒时报告 `"cannot prove"`（绝不报告 `0`）。
 - 轮次绑定 Unix socket、启动待观察守护进程、统计进程、读取 `sysctl` 或访问网络时 → 你 MUST 使用 `-s danger-full-access` 并在简报中写明原因；`-s workspace-write` 下出现 `Operation not permitted` 时，在用 `-s danger-full-access` 重跑前你 MUST NOT 将失败归因于环境。
 
 ## 简报契约

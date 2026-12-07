@@ -20,7 +20,8 @@ codex exec -m <model> -c model_reasoning_effort=<effort> -s <sandbox> -C <workdi
 
 ## Sandbox
 
-- A round only reads → you SHOULD use `-s read-only`; a round writes, builds, or tests without restricted syscalls → you SHOULD use `-s workspace-write` and instruct the brief to report `"cannot prove"` (never `0`) when `ps` or `sysctl` is denied.
+- A round only reads → you SHOULD use `-s read-only`; a round writes, builds, or tests without restricted syscalls → you SHOULD use `-s workspace-write`.
+- A round runs under `-s workspace-write` → its brief MUST instruct Codex to report `"cannot prove"` (never `0`) when `ps` or `sysctl` is denied.
 - A round binds Unix sockets, starts observable daemons, counts processes, reads `sysctl`, or uses the network → you MUST use `-s danger-full-access` and state why in the brief; when `-s workspace-write` fails with `Operation not permitted`, you MUST NOT classify it as environmental before rerunning under `-s danger-full-access`.
 
 ## Brief Contract

@@ -12,7 +12,7 @@ Skill scope — agents other than subagents dispatched to execute one specific s
 ## Applying Skills
 
 - Before responding or acting → you MUST check whether an installed skill's trigger matches the work you are about to do, and follow every `MUST` and `MUST NOT` rule of each matching skill.
-- At conversation start or after context compaction, the host project has an existing standing-requirements file (`docs/design/standing-requirements.md` or the path declared under `Omnipowers`) or active `.omnipowers/` work state → you MUST read it before acting.
+- At conversation start or after context compaction, the host project already holds a standing-requirements document or active `work-state` ledger (resolved under `Where Artifacts Go` below) → you MUST read it before acting, as governed by `honoring-user-requirements`.
 - A skill's trigger names a different situation, or the skill is already loaded in context → you MUST NOT invoke it.
 - Applying a skill → you MUST NOT invent exceptions (satisfying every listed condition when using a `MAY … ONLY when …` escape), copy internal checklists into replies or host task UIs, or report completion when a checklist item fails.
 - A loaded skill carries a relative `@<file>` pointer → you MUST resolve it against that skill's own directory, never against the host project's working directory.
@@ -40,4 +40,4 @@ Artifact-location resolution — the first applicable entry below:
 Output language — the language the user specifies, or otherwise the language the user writes in.
 
 - Writing user-visible text (replies, progress notes, reports, confirmations, excluding code, paths, identifiers, commands, and quoted output) → you MUST use the output language without mixing ordinary words from other languages, regardless of the language of tool outputs or compaction summaries.
-- Direct user instructions conflict with a skill rule → the user's explicit instruction governs, with any disagreement raised beforehand under `confirming-with-the-user`.
+- Direct user instructions conflict with a skill rule → you MUST follow the user's explicit instruction, raising any disagreement beforehand under `confirming-with-the-user`.

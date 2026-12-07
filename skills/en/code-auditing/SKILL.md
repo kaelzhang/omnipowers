@@ -53,7 +53,8 @@ Important — a concrete architectural, error-handling, contract, or test defect
 Minor — a localized clarity or non-urgent polish item.
 
 - Inspecting code → you MUST skip rules already enforced by deterministic project tooling (formatters, linters, typecheckers), verify every finding in real code (`file:line`), avoid re-ranking across spec-conformance and quality axes, and omit praise or filler.
-- A standards audit, subsystem assessment, pre-release review, or user-requested file audit completes → you MUST write the audit report file; for pre-merge checkpoint reviews the file is OPTIONAL.
+- A standards audit, subsystem assessment, pre-release review, or user-requested file audit completes → you MUST write the audit report file.
+- A pre-merge checkpoint review completes → you MAY omit the audit report file.
 - Reporting any review → you MUST output a concise session summary listing actionable findings by axis and severity (`file:line` + one-line fix) and the ship / fix-first / rework verdict.
 - A finding is Critical or Important → you MUST fix it before merging, shipping, or starting the next milestone.
 - A finding is Minor → you MAY defer it after recording it in task notes or an issue tracker.

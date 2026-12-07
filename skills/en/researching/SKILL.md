@@ -22,7 +22,7 @@ EVERY CLAIM TRACES TO THE PRIMARY SOURCE THAT OWNS IT
 Pinned question — the exact question asked, including version and date constraints.
 
 - The request is a single-round factual or codebase question answered within one reply → you MUST NOT create a Markdown research file; deliver the answer and inline primary-source citations directly in your reply.
-- The investigation synthesizes multiple sources, compares options, or settles a decision → you MUST deliver one Markdown file answering the pinned question near the top: as a `design-docs` artifact resolved per `using-omnipowers` (fallback `docs/research/YYYY-MM-DD-<topic>.md`) when durable, or as a `records` artifact under `.omnipowers/research/` for ephemeral process logs.
+- The investigation synthesizes multiple sources, compares options, or settles a decision → you MUST deliver one Markdown file answering the pinned question near the top: as a `design-docs` artifact resolved per `using-omnipowers` (fallback `docs/research/YYYY-MM-DD-<topic>.md`) when durable, or as a `records` artifact resolved per `using-omnipowers` (fallback `.omnipowers/research/YYYY-MM-DD-<topic>.md`) for ephemeral process logs.
 - Stating any claim in a reply or findings file → it MUST carry an inline citation (URL with version or retrieval date when versioned or volatile, `file:line`, or recorded measurement command and environment); uncited claims MUST NOT be presented as findings (verify them, park them under an explicitly unverified `Leads` note, or drop them).
 
 ## Conflicting or Unreachable Sources

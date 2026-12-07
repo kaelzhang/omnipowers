@@ -63,20 +63,21 @@ def scan(path):
                 for match in MODALS.finditer(desc_prose):
                     hits.append((n, match.group(0), s))
             continue
-        toggled, fence_char, fence_len = match_fence_toggle(s, fence_char, fence_len)
-        if toggled or fence_char:
-            previous = ""
-            continue
         if s.startswith(">") and "BCP 14" in s:
             previous = ""
             continue
-        prose = EXEMPT.sub("", line).strip()
+        body = re.sub(r"^(?:>\s*)+", "", s) if s.startswith(">") else s
+        toggled, fence_char, fence_len = match_fence_toggle(body, fence_char, fence_len)
+        if toggled or fence_char:
+            previous = ""
+            continue
+        prose = EXEMPT.sub("", body).strip()
         for match in MARKERS.finditer(prose):
             hits.append((n, match.group(0), s))
         # Flag a line ending in CJK or ，/、 followed immediately by a CJK line.
-        if re.search(WRAP_TAIL + r"$", previous) and re.match(CJK, s) and re.match(CJK, prose):
+        if re.search(WRAP_TAIL + r"$", previous) and re.match(CJK, body) and re.match(CJK, prose):
             hits.append((n, "mid-sentence wrap", s))
-        previous = s if re.search(WRAP_TAIL + r"$", prose) else ""
+        previous = prose if (not body.startswith("#") and re.search(WRAP_TAIL + r"$", prose)) else ""
     return hits
 
 

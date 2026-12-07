@@ -40,6 +40,7 @@ printf '\nFAILED=%s\nEVIDENCE=%s\n' "$FAILED" "$EVIDENCE"
 
 ## Tighten & Minimize
 
-- Before testing hypotheses → the loop MUST assert the exact reported symptom (not `"did not crash"`), MUST give a deterministic verdict on deterministic bugs (pinning clock, seed, filesystem, and network), and SHOULD finish within seconds.
+- Before testing hypotheses → the loop MUST assert the exact reported symptom (not `"did not crash"`) and MUST give a deterministic verdict on deterministic bugs (pinning clock, seed, filesystem, and network).
+- Designing the feedback loop → the loop SHOULD finish within seconds.
 - The failure is intermittent → you MUST amplify the reproduction rate before testing hypotheses, and MUST NOT judge fixes against noise.
 - The triggering input contains elements unrelated to the failure → you SHOULD shrink it directly or via bisection to the minimal triggering input before tracing the root cause.

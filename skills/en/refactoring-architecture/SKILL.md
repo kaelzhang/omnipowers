@@ -57,7 +57,8 @@ Architecture refactoring plan — a `work-state` artifact resolved per `using-om
 - A Phase 4 module worker returns `BLOCKED` on a locked cross-module signature → you MUST update the locked contract in the architecture refactoring plan and reconcile every affected module's code before Phase 5, still without compiling or testing.
 - During Phase 4, before every checklist item across all modules (including cross-module wiring and legacy internal code removal) is written → you and every subagent MUST NOT run any compiler, typechecker, compile-backed linter, test runner, or `git commit`, whether workspace-wide, single-package, or single-file.
 - Target code uses a non-compiled language with no static typechecker → you MUST skip compilation in both Phase 4 and Phase 5, and still run zero tests during Phase 4.
-- During Phase 4 → public-interface tests MUST NOT be edited, moved, renamed, skipped, or deleted; an owning module worker MAY rewrite, migrate, replace, or delete internal tests within its exclusive paths to match the new deep module, without executing them.
+- During Phase 4 → public-interface tests MUST NOT be edited, moved, renamed, skipped, or deleted.
+- During Phase 4 → an owning module worker MAY rewrite, migrate, replace, or delete internal tests within its exclusive paths to match the new deep module, without executing them.
 
 ## 5. Centralized Compile and Test Convergence
 

@@ -62,19 +62,47 @@ out_repeat="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminat
 out_new_turn="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
 assert_contains "$out_new_turn" '"decision":[[:space:]]*"continue"' 'subsequent turn does not coast on stale $MARKER'
 
-# 5b. Further edits in the same file/directory produce a fresh state hash and block again
+# 5b. Further edits in the same file/directory — including same-line-count edits (x=1 -> x=2)
+#     and staged (--cached) same-stat edits — produce a fresh state hash and block again (C-3)
 mkdir -p "$REPO/src"
-printf 'line 1\n' > "$REPO/src/work.txt"
+printf 'x=0\n' > "$REPO/src/work.txt"
 git -C "$REPO" add src/work.txt && git -C "$REPO" commit -qm "add work.txt"
 rm -f "$REPO/.omnipowers/continuous-gate.last"
-printf 'line 1\nedit A\n' > "$REPO/src/work.txt"
+printf 'x=1\n' > "$REPO/src/work.txt"
 out_edit_a="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
 assert_contains "$out_edit_a" '"decision":[[:space:]]*"continue"' "first dirty state blocks"
-printf 'line 1\nedit A\nedit B — much longer content\n' > "$REPO/src/work.txt"
+printf 'x=2\n' > "$REPO/src/work.txt"
 out_edit_b="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
-assert_contains "$out_edit_b" '"decision":[[:space:]]*"continue"' "further edit in same file produces fresh digest and blocks"
+assert_contains "$out_edit_b" '"decision":[[:space:]]*"continue"' "same-line-count edit (x=1 -> x=2) produces fresh diff hash and re-blocks (C-3)"
+git -C "$REPO" add src/work.txt
+out_staged_a="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_staged_a" '"decision":[[:space:]]*"continue"' "staged change produces fresh cached-diff hash and blocks"
+printf 'x=3\n' > "$REPO/src/work.txt"
+git -C "$REPO" add src/work.txt
+out_staged_b="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_staged_b" '"decision":[[:space:]]*"continue"' "same-stat staged edit (x=2 -> x=3) re-blocks (C-3)"
+git -C "$REPO" reset -q HEAD -- src/work.txt
 git -C "$REPO" checkout -q -- src/work.txt
 rm -f "$REPO/.omnipowers/continuous-gate.last"
+
+# 5c. Project-local SubagentStop markers with distinct agent_id values & zero TMPDIR leaks (I-1)
+SUB_TMP="$TMP_DIR/sub_tmp_canary"
+mkdir -p "$SUB_TMP"
+rm -f "$REPO"/.omnipowers/continuous-gate.sub-*.last
+TMPDIR="$SUB_TMP" bash -c 'cd "$1" && printf '\''{"session_id":"conv-a","agent_id":"agent-alpha","hook_event_name":"SubagentStop"}'\'' | bash "$2" --gate >/dev/null 2>&1' _ "$REPO" "$CKPT"
+rc_sub1=$?
+TMPDIR="$SUB_TMP" bash -c 'cd "$1" && printf '\''{"session_id":"conv-a","agentId":"agent-beta","hook_event_name":"SubagentStop"}'\'' | bash "$2" --gate >/dev/null 2>&1' _ "$REPO" "$CKPT"
+rc_sub2=$?
+[ "$rc_sub1" = 2 ] && [ "$rc_sub2" = 2 ] \
+  && ok "concurrent subagents with distinct agent_id values do not clear each other's marker (I-1)" \
+  || bad "distinct subagent markers collided: rc1=$rc_sub1 rc2=$rc_sub2"
+[ -f "$REPO/.omnipowers/continuous-gate.sub-conv-a-agent-alpha.last" ] && [ -f "$REPO/.omnipowers/continuous-gate.sub-conv-a-agent-beta.last" ] \
+  && ok "SubagentStop markers live in project-local .omnipowers/continuous-gate.sub-*.last (I-1)" \
+  || bad "expected project-local continuous-gate.sub-*.last markers missing"
+[ -z "$(ls -A "$SUB_TMP" 2>/dev/null)" ] \
+  && ok "SubagentStop writes zero files to TMPDIR (/tmp)" \
+  || bad "SubagentStop leaked files into TMPDIR: $(ls -A "$SUB_TMP")"
+rm -f "$REPO"/.omnipowers/continuous-gate*.last
 
 # 6. Another conversationId is ignored
 out_other="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-b","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
@@ -140,13 +168,57 @@ assert_contains "$rep_dl" 'deadline passed: 2020-01-01T00:00Z' "report mode surf
 out_dl_gate="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
 [ "$out_dl_gate" = '{"decision":"stop"}' ] && ok "expired deadline allows stop in --gate mode" || bad "expired deadline blocked stop: $out_dl_gate"
 
-# 12. Worktree sentinel discovery via --git-common-dir
+# 11b. Shell fallback (no python3 on PATH): ISO-8601 deadline= parsing + CRLF \r JSON escaping (I-2)
+NO_PY_BIN="$TMP_DIR/no_py_bin"
+mkdir -p "$NO_PY_BIN"
+for tool in bash sh git date grep sed awk tr sort uniq wc head cat rm mkdir dirname basename pwd cksum shasum sha1sum; do
+  tp="$(command -v "$tool" 2>/dev/null || true)"
+  [ -n "$tp" ] && ln -sf "$tp" "$NO_PY_BIN/$tool"
+done
+out_dl_nopy_past="$(cd "$REPO/.agents" && PATH="$NO_PY_BIN" printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | "$NO_PY_BIN/bash" ./hooks/checkpoint.sh --gate)"
+[ "$out_dl_nopy_past" = '{"decision":"stop"}' ] \
+  && ok "shell fallback (no python3) parses expired ISO-8601 YYYY-MM-DDTHH:MMZ deadline (I-2)" \
+  || bad "shell fallback failed on expired ISO-8601 deadline: $out_dl_nopy_past"
+
+rm -f "$REPO"/.omnipowers/continuous-gate*.last
+printf 'goal=crlf run\r\ndeadline=2099-01-01T00:00Z\r\n- [ ] crlf item\r\n' > "$REPO/.omnipowers/continuous-mode"
+out_nopy_crlf="$(cd "$REPO/.agents" && PATH="$NO_PY_BIN" printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | "$NO_PY_BIN/bash" ./hooks/checkpoint.sh --gate)"
+if printf '%s' "$out_nopy_crlf" | python3 -c 'import json, sys; d = json.loads(sys.stdin.read()); sys.exit(0 if d.get("decision") == "continue" and "unmet: crlf item" in d.get("reason", "") and "\r" not in d.get("reason", "") else 1)'; then
+  ok "shell fallback parses future ISO-8601 deadline, strips item CR, and outputs valid JSON (I-2)"
+else
+  bad "shell fallback CRLF/future deadline produced invalid JSON: $out_nopy_crlf"
+fi
+rm -f "$REPO"/.omnipowers/continuous-gate*.last
+
+# 12. Worktree sentinel discovery via --git-common-dir + worktree defects= priority + relative repo= from .agents/ (I-3)
+printf '## Defects\n- [ ] tracked defect item\n' > "$REPO/defects.md"
+git -C "$REPO" add defects.md && git -C "$REPO" commit -qm "add defects.md"
 WT_DIR="$TMP_DIR/wt-feature"
 git -C "$REPO" worktree add -q -b wt-branch "$WT_DIR"
-printf 'goal=worktree goal\n- [ ] finish wt item\n' > "$REPO/.omnipowers/continuous-mode"
+printf '## Defects\n- [x] tracked defect item\n' > "$WT_DIR/defects.md"
+git -C "$WT_DIR" add defects.md && git -C "$WT_DIR" commit -qm "resolve defect in worktree"
+
+printf 'goal=worktree goal\ndefects=defects.md\n- [x] finish wt item\n' > "$REPO/.omnipowers/continuous-mode"
 rep_wt="$(cd "$WT_DIR" && bash "$CKPT")"
-assert_contains "$rep_wt" 'unmet: finish wt item' "linked worktree discovers sentinel from common repo root"
+assert_not_contains "$rep_wt" 'open items in defects\.md' "linked worktree prioritizes its own updated defects= file over main checkout (I-3)"
+rep_main_def="$(cd "$REPO" && bash "$CKPT")"
+assert_contains "$rep_main_def" 'open items in defects\.md: 1' "main checkout still reports its own unresolved defects= file"
 git -C "$REPO" worktree remove -f "$WT_DIR"
+git -C "$REPO" branch -D wt-branch >/dev/null 2>&1 || true
+printf '## Defects\n- [x] tracked defect item\n' > "$REPO/defects.md"
+git -C "$REPO" add defects.md && git -C "$REPO" commit -qm "close defect on main"
+
+PEER_REPO="$TMP_DIR/peer-repo"
+git init -q "$PEER_REPO"
+git -C "$PEER_REPO" config user.email t@example.com
+git -C "$PEER_REPO" config user.name t
+printf 'dirty peer\n' > "$PEER_REPO/peer.txt"
+printf 'goal=multi-repo\nrepo=../peer-repo\n- [ ] check peer\n' > "$REPO/.omnipowers/continuous-mode"
+rm -f "$REPO"/.omnipowers/continuous-gate*.last
+out_rel_repo="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_rel_repo" 'uncommitted in peer-repo: peer\.txt\(1\)' "relative repo= resolves against ROOT even when --gate runs from .agents/ cwd (I-3)"
+rm -rf "$PEER_REPO"
+rm -f "$REPO"/.omnipowers/continuous-gate*.last
 
 # 13. Check #3: JS/TS and Python untracked referenced files + root Rust mod
 printf "import { runHelper } from './js_untracked_mod';\nexport function entryMain() { return runHelper(); }\n" > "$REPO/src/app.ts"
@@ -172,8 +244,12 @@ base_sha="$(git -C "$REPO" rev-parse HEAD)"
 cat >> "$REPO/src/latest.rs" <<'EOF'
 fn private_helper_used() -> i32 { 42 }
 pub fn unused_symbol_xyz() -> i32 { private_helper_used() }
+pub async fn unused_async_rust() -> i32 { 7 }
+pub(crate) async fn unused_crate_async_rust() -> i32 { 9 }
+pub async fn used_in_non_ascii() -> i32 { 11 }
 EOF
-git -C "$REPO" add src/latest.rs && git -C "$REPO" commit -qm "add private helper + unused public fn"
+printf 'pub fn call_non_ascii() -> i32 { crate::latest::used_in_non_ascii() }\n' > "$REPO/src/模块.rs"
+git -C "$REPO" add src/latest.rs "src/模块.rs" && git -C "$REPO" commit -qm "add private helper + sync/async pub fns + non-ascii caller"
 
 printf 'goal=ship lib\nbase = %s   # base commit with inline comment\n- [ ] finish wiring\n' "$base_sha" > "$REPO/.omnipowers/continuous-mode"
 rep_open="$(cd "$REPO" && bash "$CKPT")"
@@ -182,8 +258,17 @@ assert_not_contains "$rep_open" 'defined but never referenced' "skips symbol sca
 printf 'goal=ship lib\nbase = %s   # base commit with inline comment\n- [x] finish wiring\n' "$base_sha" > "$REPO/.omnipowers/continuous-mode"
 rep_done="$(cd "$REPO" && bash "$CKPT")"
 assert_contains "$rep_done" 'defined but never referenced outside src/latest\.rs: unused_symbol_xyz' "flags added unused exported symbol even in file named latest.rs"
+assert_contains "$rep_done" 'defined but never referenced outside src/latest\.rs: unused_async_rust' "flags added unused Rust pub async fn (M-1)"
+assert_contains "$rep_done" 'defined but never referenced outside src/latest\.rs: unused_crate_async_rust' "flags added unused Rust pub(crate) async fn (M-1)"
+assert_not_contains "$rep_done" 'used_in_non_ascii' "core.quotePath=false finds references inside non-ASCII paths without self-match false negatives (M-1)"
 assert_not_contains "$rep_done" 'preexisting_unreferenced' 'Check #5 ignores symbols that existed at $BASE (diff-only)'
 assert_not_contains "$rep_done" 'private_helper_used' "Check #5 ignores non-exported private helpers called inside the same file"
+
+# 14b. Delivered empty-queue report disarm hint includes continuous-gate*.last (I-1)
+clean_sha="$(git -C "$REPO" rev-parse HEAD)"
+printf 'goal=all clean\nbase=%s\n- [x] shipped\n' "$clean_sha" > "$REPO/.omnipowers/continuous-mode"
+rep_disarm="$(cd "$REPO" && bash "$CKPT")"
+assert_contains "$rep_disarm" 'continuous-gate\*\.last' "disarm hint cleans up continuous-gate*.last markers (I-1)"
 
 # 15. Content checks on installing-the-gate.md (en & zh-CN)
 en_gate="$(cat "$OMNIPOWERS_ROOT/skills/en/continuous-work-mode/installing-the-gate.md")"

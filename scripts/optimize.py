@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -167,15 +168,36 @@ def resolve_backend(cli_backend: str, cfg_backend: str) -> str:
 
 # ── frontmatter + style-gate candidate validation ────────────────────────────
 
+_LOCALE_PARITY_MOD = None
+
+
+def _get_locale_parity():
+    global _LOCALE_PARITY_MOD
+    if _LOCALE_PARITY_MOD is not None:
+        return _LOCALE_PARITY_MOD
+    lp_path = os.path.join(REPO, "tests", "locale_parity.py")
+    if not os.path.isfile(lp_path):
+        return None
+    spec = importlib.util.spec_from_file_location("omnipowers_locale_parity", lp_path)
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    _LOCALE_PARITY_MOD = mod
+    return mod
+
+
 def _validate_frontmatter(text: str, expected_name: str, locale: str) -> List[str]:
     errors: List[str] = []
-    if not text.startswith("---\n"):
+    norm = text.replace("\r\n", "\n")
+    if not norm.startswith("---\n"):
         return ["missing opening '---' frontmatter fence"]
-    end = text.find("\n---\n", 4)
+    end = norm.find("\n---\n", 4)
     if end == -1:
         return ["unclosed frontmatter block"]
-    fm = text[4:end]
+    fm = norm[4:end]
     parsed: Dict[str, str] = {}
+    seen_keys: set[str] = set()
     for raw_line in fm.split("\n"):
         stripped = raw_line.strip()
         if not stripped or stripped.startswith("#"):
@@ -185,6 +207,10 @@ def _validate_frontmatter(text: str, expected_name: str, locale: str) -> List[st
             errors.append(f"invalid frontmatter line: {raw_line!r}")
             continue
         k, v = m.group(1), (m.group(2) or "").strip()
+        if k in seen_keys:
+            errors.append(f"duplicate frontmatter key '{k}'")
+            continue
+        seen_keys.add(k)
         if not v:
             errors.append(f"empty value for '{k}'")
             continue
@@ -201,15 +227,19 @@ def _validate_frontmatter(text: str, expected_name: str, locale: str) -> List[st
                 continue
             parsed[k] = cm.group(1).replace("''", "'")
         else:
+            if v[0] in "|>@`*&!%{}[],":
+                errors.append(f"unquoted '{k}' starts with YAML indicator '{v[0]}'")
+                continue
             if re.search(r":(?:\s|$)", v):
                 errors.append(f"unquoted '{k}' contains a bare colon")
                 continue
-            parsed[k] = v
+            parsed[k] = re.sub(r"\s+#.*$", "", v)
     try:
         import yaml  # type: ignore[import-untyped]
-        ydata = yaml.safe_load(fm)
-        if not isinstance(ydata, dict):
-            errors.append("YAML frontmatter is not a mapping")
+        if yaml is not None:
+            ydata = yaml.safe_load(fm)
+            if not isinstance(ydata, dict):
+                errors.append("YAML frontmatter is not a mapping")
     except ImportError:
         pass
     except Exception as exc:  # noqa: BLE001
@@ -221,13 +251,13 @@ def _validate_frontmatter(text: str, expected_name: str, locale: str) -> List[st
     if "name" in parsed and parsed["name"].strip() != expected_name:
         errors.append(f"frontmatter name {parsed['name']!r} != {expected_name!r}")
     if locale == "en" and "description" in parsed:
-        if re.search(r"[\u3400-\u9fff]", parsed["description"]):
+        if re.search(r"[\u3400-\u9fff\uf900-\ufaff]", parsed["description"]):
             errors.append("English description contains CJK characters")
     return errors
 
 
 def validate_candidate_skill(path: str, locale: str, expected_name: str) -> Tuple[bool, List[str]]:
-    """Validate a candidate SKILL.md against frontmatter and locale style gate."""
+    """Validate a candidate SKILL.md against frontmatter, BCP 14 note, @ pointers, and locale style gate."""
     if not os.path.isfile(path):
         return False, [f"candidate file missing: {path}"]
     try:
@@ -237,6 +267,14 @@ def validate_candidate_skill(path: str, locale: str, expected_name: str) -> Tupl
         return False, [f"unreadable candidate: {exc}"]
 
     errors = _validate_frontmatter(text, expected_name, locale)
+    lp = _get_locale_parity()
+    if lp is not None:
+        errors.extend(lp.check_bcp14_note(text))
+        target_dir = os.path.join(skills_dir(locale), expected_name)
+        for ptr in sorted(set(lp.POINTER.findall(text))):
+            if not os.path.isfile(os.path.join(target_dir, ptr[1:])):
+                errors.append(f"dangling pointer {ptr} (not found in {target_dir})")
+
     gate_name = "style_gate_zh.py" if locale == "zh-CN" else "style_gate.py"
     gate_script = os.path.join(REPO, "tests", gate_name)
     if os.path.isfile(gate_script):
@@ -270,8 +308,8 @@ def _task_session_key(task: Any) -> str:
 def assign_session_splits(
     tasks: List[Any],
     *,
-    val_fraction: float = 0.34,
-    test_fraction: float = 0.0,
+    val_fraction: Optional[float] = None,
+    test_fraction: Optional[float] = None,
     holdout_fraction: Optional[float] = None,
     seed: int = 42,
 ) -> List[Any]:
@@ -280,8 +318,13 @@ def assign_session_splits(
     Every task mined from the same session shares one session key and therefore
     always lands in the exact same split across runs and across nights.
     """
-    if holdout_fraction is not None:
-        val_fraction = holdout_fraction
+    if val_fraction is not None:
+        val_frac = float(val_fraction)
+    elif holdout_fraction is not None:
+        val_frac = float(holdout_fraction)
+    else:
+        val_frac = 0.34
+    test_frac = float(test_fraction or 0.0)
 
     dream = [t for t in tasks if getattr(t, "origin", "real") == "dream"]
     real = [t for t in tasks if getattr(t, "origin", "real") != "dream"]
@@ -289,8 +332,8 @@ def assign_session_splits(
     for t in dream:
         t.split = "train"
 
-    val_cut = int(round(val_fraction * 100))
-    test_cut = val_cut + int(round(test_fraction * 100))
+    val_cut = int(round(val_frac * 100))
+    test_cut = val_cut + int(round(test_frac * 100))
 
     groups: Dict[str, List[Any]] = {}
     group_order: List[str] = []
@@ -314,15 +357,37 @@ def assign_session_splits(
     # Only rebalance whole session groups when >=2 distinct sessions exist, so
     # tasks from the same session are NEVER split across train and holdout.
     if len(group_order) >= 2:
-        if "val" not in set(group_split.values()):
+        if val_frac > 0 and "val" not in set(group_split.values()):
             group_split[group_order[-1]] = "val"
         if not dream and "train" not in set(group_split.values()):
-            group_split[group_order[0]] = "train"
-        if test_fraction > 0 and len(group_order) >= 3 and "test" not in set(group_split.values()):
+            counts_pre: Dict[str, int] = {}
+            for sp in group_split.values():
+                counts_pre[sp] = counts_pre.get(sp, 0) + 1
+            placed = False
             for skey in group_order:
-                if group_split[skey] == "train":
-                    group_split[skey] = "test"
+                if counts_pre.get(group_split[skey], 0) >= 2:
+                    group_split[skey] = "train"
+                    placed = True
                     break
+            if not placed:
+                for skey in group_order:
+                    if group_split[skey] != "val":
+                        group_split[skey] = "train"
+                        placed = True
+                        break
+            if not placed:
+                group_split[group_order[0]] = "train"
+        if test_frac > 0 and len(group_order) >= 3 and "test" not in set(group_split.values()):
+            counts_cur: Dict[str, int] = {"train": 0, "val": 0}
+            for sp in group_split.values():
+                if sp in counts_cur:
+                    counts_cur[sp] += 1
+            donor = "train" if counts_cur["train"] >= 2 else ("val" if counts_cur["val"] >= 2 else "")
+            if donor:
+                for skey in group_order:
+                    if group_split[skey] == donor:
+                        group_split[skey] = "test"
+                        break
 
     for skey, members in groups.items():
         sp = group_split[skey]
@@ -470,7 +535,10 @@ def _harvest_mine_pool(args, backend_name: str, skill_names: List[str], locale: 
     since = _now_iso(time.time() - lb * 3600) if lb and lb > 0 else None
     cap = cfg.get("max_tasks_per_night", 40)
     max_sessions = cfg.get("max_sessions_per_night", 0) or cap * 3
-    frac, seed = cfg.get("holdout_fraction", 0.34), cfg.get("seed", 42)
+    val_frac = cfg.get("val_fraction")
+    test_frac = cfg.get("test_fraction")
+    frac = cfg.get("holdout_fraction", 0.34)
+    seed = cfg.get("seed", 42)
     digests = harvest_for_config(cfg, since_iso=since, limit=max_sessions)
     if not digests:
         return [], 0
@@ -481,8 +549,11 @@ def _harvest_mine_pool(args, backend_name: str, skill_names: List[str], locale: 
     if backend_name == "mock":
         print(f"[optimize] mining: {n_harvested} harvested → {len(digests)} relevant (heuristic, mock)")
         pool = mine(digests, llm_miner=None, target_skill_text="", target_skill_path="",
-                    max_tasks=cap * 3, candidate_limit=cap * 3, holdout_fraction=frac, seed=seed)
-        pool = assign_session_splits(pool, holdout_fraction=frac, seed=seed)
+                    max_tasks=cap * 3, candidate_limit=cap * 3,
+                    holdout_fraction=(val_frac if val_frac is not None else frac), seed=seed)
+        pool = assign_session_splits(
+            pool, val_fraction=val_frac, test_fraction=test_frac, holdout_fraction=frac, seed=seed
+        )
         return pool, len(digests)
 
     from skillopt_sleep.llm_miner import _digest_to_prompt, _extract_json, _mk_task
@@ -509,7 +580,9 @@ def _harvest_mine_pool(args, backend_name: str, skill_names: List[str], locale: 
         for tasks in ex.map(_mine_one, digests):
             pool.extend(tasks)
     pool = dedup_tasks(pool)[:cap * 3]
-    pool = assign_session_splits(pool, holdout_fraction=frac, seed=seed)
+    pool = assign_session_splits(
+        pool, val_fraction=val_frac, test_fraction=test_frac, holdout_fraction=frac, seed=seed
+    )
     return pool, len(digests)
 
 
@@ -578,17 +651,36 @@ def cmd_run(args) -> int:
         backend = resolve_backend(args.backend, str(cfg.get("backend", "")))
         scfg = load_config(**_build_overrides(name, backend, cfg, args, locale))
         cap = scfg.get("max_tasks_per_night", 40)
-        frac = scfg.get("holdout_fraction", 0.34)
+        val_frac = (
+            cfg.get("val_fraction")
+            if ("val_fraction" in cfg or "holdout_fraction" not in cfg)
+            else None
+        )
+        if val_frac is None and "holdout_fraction" not in cfg:
+            val_frac = scfg.get("val_fraction")
+        test_frac = cfg.get("test_fraction")
+        if test_frac is None:
+            test_frac = scfg.get("test_fraction")
+        frac = cfg.get("holdout_fraction")
+        if frac is None:
+            frac = scfg.get("holdout_fraction", 0.34)
         seed = scfg.get("seed", 42)
+        key = _index_key(name, locale)
 
         tf = tasks_file_for(name, root)
         if tf:
-            seed_tasks, meta = load_tasks_file(tf, holdout_fraction=frac, seed=seed)
-            seed_tasks = assign_session_splits(seed_tasks, holdout_fraction=frac, seed=seed)
+            seed_tasks, meta = load_tasks_file(
+                tf, holdout_fraction=(val_frac if val_frac is not None else frac), seed=seed
+            )
+            seed_tasks = assign_session_splits(
+                seed_tasks, val_fraction=val_frac, test_fraction=test_frac, holdout_fraction=frac, seed=seed
+            )
             source = "eval"
             if backend != "mock" and meta.get("reviewed") is not True:
                 print(f"[skip] {name}: real-backend replay refused — {tf} is not "
                       'reviewed (set "reviewed": true after inspecting it)', file=sys.stderr)
+                if not args.dry:
+                    idx.pop(key, None)
                 rows.append({"skill": name, "source": "eval:refused", "tasks": 0, "baseline": None,
                              "candidate": None, "gate": "refused", "accepted": False, "staging": ""})
                 continue
@@ -600,8 +692,15 @@ def cmd_run(args) -> int:
             if relevant is pool:                  # identity sentinel → nothing matched this skill
                 relevant = []
             relevant = copy.deepcopy(list(relevant)[:cap])
-            seed_tasks = assign_session_splits(relevant, holdout_fraction=frac, seed=seed) if relevant else []
+            seed_tasks = (
+                assign_session_splits(
+                    relevant, val_fraction=val_frac, test_fraction=test_frac, holdout_fraction=frac, seed=seed
+                )
+                if relevant else []
+            )
             if not seed_tasks:
+                if not args.dry:
+                    idx.pop(key, None)
                 rows.append({"skill": name, "source": "mined:0", "tasks": 0, "baseline": None,
                              "candidate": None, "gate": "", "accepted": False, "staging": ""})
                 continue
@@ -612,19 +711,27 @@ def cmd_run(args) -> int:
         gate_action = rep.gate_action
         accepted = rep.accepted
 
-        if not args.dry and staging_dir:
-            proposed = os.path.join(staging_dir, "proposed_SKILL.md")
-            if os.path.isfile(proposed):
-                ok_valid, errs = validate_candidate_skill(proposed, locale, name)
-                if not ok_valid:
-                    print(f"[optimize] REJECTED candidate for {locale}/{name} (style/frontmatter gate):\n  "
-                          + "\n  ".join(errs), file=sys.stderr)
+        if not args.dry:
+            if staging_dir:
+                proposed = os.path.join(staging_dir, "proposed_SKILL.md")
+                if not os.path.isfile(proposed):
                     shutil.rmtree(staging_dir, ignore_errors=True)
                     staging_dir = ""
                     accepted = False
-                    gate_action = "rejected:style_gate"
+                    gate_action = "rejected:missing_candidate"
+                else:
+                    ok_valid, errs = validate_candidate_skill(proposed, locale, name)
+                    if not ok_valid:
+                        print(f"[optimize] REJECTED candidate for {locale}/{name} (style/frontmatter gate):\n  "
+                              + "\n  ".join(errs), file=sys.stderr)
+                        shutil.rmtree(staging_dir, ignore_errors=True)
+                        staging_dir = ""
+                        accepted = False
+                        gate_action = "rejected:style_gate"
             if staging_dir:
-                idx[_index_key(name, locale)] = staging_dir
+                idx[key] = staging_dir
+            else:
+                idx.pop(key, None)
 
         rows.append({
             "skill": name,

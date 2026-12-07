@@ -9,8 +9,7 @@ description: Use when creating, editing, hardening, or pruning a skill ("SKILL.m
 
 ## Standards & Scope
 
-- Editing skills in this repository → you MUST obey the authoring, progressive-disclosure, artifact-role, policy-axis, and locale-parity rules in `AGENTS.md`, and MUST evaluate skill retention or retirement under `FITNESS.md`.
-- Editing skills in another host project → you MUST follow that host project's skill authoring standard and directory layout.
+- Creating or editing a skill in any repository → you MUST follow the active repository's skill-authoring standard, directory layout, and fitness policy (such as `AGENTS.md` and `FITNESS.md` when present in that repository).
 - A technique is reusable across tasks and non-obvious to the current model → you SHOULD package it as a skill.
 - A rule is one-off, project-specific, or mechanically enforceable by a script, regex, linter, or hook → you MUST NOT create a skill; automate mechanical checks instead.
 - Authoring a guardrail skill that prevents agent shortcuts on ordinary tasks → the skill MUST be model-invoked.

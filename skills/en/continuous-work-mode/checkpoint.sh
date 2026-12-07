@@ -22,7 +22,7 @@
 #
 # Disarm by removing the hook registration, the installed checkpoint.sh, and
 # .omnipowers/continuous-mode, .omnipowers/continuous-mode.owner, and
-# .omnipowers/continuous-gate.last (see installing-the-gate.md).
+# .omnipowers/continuous-gate*.last (see installing-the-gate.md).
 
 set -uo pipefail
 
@@ -34,20 +34,20 @@ STDIN_JSON=""
 
 HAS_CONV_ID=0
 HOOK_SESSION=""
+AGENT_ID=""
 HOOK_EVENT=""
 TERM_REASON=""
 FULLY_IDLE="true"
-CONT_ACTIVE="false"
 
 if [ "$MODE" = gate ] && [ -n "$STDIN_JSON" ]; then
   if command -v python3 >/dev/null 2>&1; then
     {
       IFS= read -r HAS_CONV_ID || true
       IFS= read -r HOOK_SESSION || true
+      IFS= read -r AGENT_ID || true
       IFS= read -r HOOK_EVENT || true
       IFS= read -r TERM_REASON || true
       IFS= read -r FULLY_IDLE || true
-      IFS= read -r CONT_ACTIVE || true
     } < <(printf '%s' "$STDIN_JSON" | python3 -c '
 import json, sys
 try:
@@ -58,19 +58,19 @@ except Exception:
 clean = lambda v: str(v if v is not None else "").replace("\r", " ").replace("\n", " ")
 print("1" if "conversationId" in d else "0")
 print(clean(d.get("conversationId") or d.get("session_id") or ""))
+print(clean(d.get("agent_id") or d.get("agentId") or ""))
 print(clean(d.get("hookEventName") or d.get("hook_event_name") or ""))
 print(clean(d.get("terminationReason") or ""))
 print("false" if d.get("fullyIdle") is False else "true")
-print("true" if d.get("continuationActive") is True else "false")
 ' 2>/dev/null)
   else
     case "$STDIN_JSON" in *'"conversationId"'*) HAS_CONV_ID=1 ;; esac
     HOOK_SESSION=$(printf '%s' "$STDIN_JSON" | sed -En 's/.*"conversationId"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -1)
     [ -n "$HOOK_SESSION" ] || HOOK_SESSION=$(printf '%s' "$STDIN_JSON" | sed -En 's/.*"session_id"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -1)
+    AGENT_ID=$(printf '%s' "$STDIN_JSON" | sed -En 's/.*"(agent_id|agentId)"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p' | head -1)
     HOOK_EVENT=$(printf '%s' "$STDIN_JSON" | sed -En 's/.*"(hookEventName|hook_event_name)"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p' | head -1)
     TERM_REASON=$(printf '%s' "$STDIN_JSON" | sed -En 's/.*"terminationReason"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -1)
     case "$STDIN_JSON" in *'"fullyIdle":false'*|*'"fullyIdle": false'*) FULLY_IDLE="false" ;; esac
-    case "$STDIN_JSON" in *'"continuationActive":true'*|*'"continuationActive": true'*) CONT_ACTIVE="true" ;; esac
   fi
 fi
 
@@ -90,7 +90,7 @@ ROOT=$(git rev-parse --show-toplevel 2>/dev/null) \
   || { [ "$MODE" = gate ] && gate_allow || exit 0; }
 WORK_ROOT="$ROOT"
 if [ ! -f "$ROOT/.omnipowers/continuous-mode" ]; then
-  COMMON_ROOT=$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd || true)
+  COMMON_ROOT=$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd -P || true)
   if [ -n "${COMMON_ROOT:-}" ] && [ -f "$COMMON_ROOT/.omnipowers/continuous-mode" ]; then
     ROOT="$COMMON_ROOT"
   fi
@@ -127,8 +127,12 @@ compute_digest() {
 }
 
 if [ "$IS_SUBAGENT_STOP" = 1 ]; then
-  sub_key=$(compute_digest "$ROOT:${HOOK_SESSION:-subagent}" || printf 'fallback')
-  MARKER="${TMPDIR:-/tmp}/omnipowers-subgate-${sub_key}.last"
+  raw_sub_key="${HOOK_SESSION:-anon}-${AGENT_ID:-sub}"
+  sub_key=$(printf '%s' "$raw_sub_key" | LC_ALL=C tr -c 'A-Za-z0-9._-' '_')
+  sub_key="${sub_key#.}"
+  sub_key="${sub_key:0:120}"
+  [ -n "$sub_key" ] || sub_key="anon-sub"
+  MARKER="$ROOT/.omnipowers/continuous-gate.sub-${sub_key}.last"
 fi
 
 # Block at most once per distinct state, so nothing the agent cannot clear can
@@ -176,7 +180,16 @@ if [ -f "$SENTINEL" ]; then
       goal)         GOAL="$(trim "${v:-}")" ;;
       base)         BASE="$(strip_comment "${v:-}")" ;;
       defects)      v="$(strip_comment "${v:-}")"; [ -n "$v" ] && DEFECTS+=("$v") ;;
-      repo)         v="$(strip_comment "${v:-}")"; [ -n "$v" ] && add_repo "$v" ;;
+      repo)
+        v="$(strip_comment "${v:-}")"
+        if [ -n "$v" ]; then
+          case "$v" in
+            /*) ;;
+            *)  v="$(cd "$ROOT" && cd "$v" 2>/dev/null && pwd -P)" || v="$ROOT/$v" ;;
+          esac
+          add_repo "$v"
+        fi
+        ;;
       deadline)     DEADLINE="$(strip_comment "${v:-}")" ;;
       require_push)
         v="$(printf '%s' "$(strip_comment "${v:-}")" | tr '[:upper:]' '[:lower:]')"
@@ -200,7 +213,7 @@ if [ -z "$DEADLINE" ] && [ -f "$ROOT/.omnipowers/managed-mode" ]; then
 fi
 
 deadline_is_passed() {
-  local dl="$1"
+  local dl="$1" now ts norm
   [ -n "$dl" ] || return 1
   if command -v python3 >/dev/null 2>&1; then
     python3 - "$dl" <<'PY' >/dev/null 2>&1
@@ -220,9 +233,23 @@ sys.exit(0 if now >= ts else 1)
 PY
     return $?
   fi
+  now=$(date -u +%s 2>/dev/null || echo 0)
   case "$dl" in
-    *[!0-9]*) return 1 ;;
-    *) [ "$(date -u +%s 2>/dev/null || echo 0)" -ge "$dl" ] ;;
+    *[!0-9]*)
+      norm="$dl"
+      case "$norm" in *z) norm="${norm%z}Z" ;; esac
+      if [[ "$norm" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})\.[0-9]+Z$ ]]; then
+        norm="${BASH_REMATCH[1]}Z"
+      elif [[ "$norm" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2})Z$ ]]; then
+        norm="${BASH_REMATCH[1]}:00Z"
+      fi
+      ts=$(date -u -d "$norm" +%s 2>/dev/null) \
+        || ts=$(date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$norm" +%s 2>/dev/null) \
+        || return 1
+      case "$ts" in ""|*[!0-9-]*) return 1 ;; esac
+      [ "$now" -ge "$ts" ]
+      ;;
+    *) [ "$now" -ge "$dl" ] ;;
   esac
 }
 
@@ -272,12 +299,13 @@ if [ -f "$SENTINEL" ]; then
   UNMET=$(grep -c '^[[:space:]]*[-*] \[ \]' "$SENTINEL" 2>/dev/null || true); UNMET=${UNMET:-0}
   MET=$(grep -c '^[[:space:]]*[-*] \[[xX]\]' "$SENTINEL" 2>/dev/null || true); MET=${MET:-0}
   while IFS= read -r item; do
+    item="${item%$'\r'}"
     [ -n "$item" ] && add "unmet: ${item#*] }"
   done < <(grep '^[[:space:]]*[-*] \[ \]' "$SENTINEL" 2>/dev/null)
 fi
 
-# Per SKILL.md:90, once every acceptance item is checked (at least one - [x] and
-# zero - [ ]), delivery disarms in that same round without wasting a blocked turn.
+# Per SKILL.md (Permitted Round Ends & Disarming), once every acceptance item is
+# checked (at least one - [x] and zero - [ ]), delivery disarms in that same round.
 if [ "$MODE" = gate ] && [ "$UNMET" -eq 0 ] && [ "$MET" -ge 1 ]; then
   gate_allow
 fi
@@ -378,8 +406,16 @@ done
 
 # 4. Open items on the declared defect checklists.
 for d in ${DEFECTS[@]+"${DEFECTS[@]}"}; do
-  [ -f "$ROOT/$d" ] || [ -f "$d" ] || continue
-  path="$d"; [ -f "$ROOT/$d" ] && path="$ROOT/$d"
+  path=""
+  if [ -f "$WORK_ROOT/$d" ]; then
+    path="$WORK_ROOT/$d"
+  elif [ -f "$ROOT/$d" ]; then
+    path="$ROOT/$d"
+  elif [ -f "$d" ]; then
+    path="$d"
+  else
+    continue
+  fi
   n=$(grep -c '^[[:space:]]*[-*] \[ \]' "$path" 2>/dev/null || true); n=${n:-0}
   [ "$n" -gt 0 ] && add "open items in $d: $n"
 done
@@ -405,7 +441,7 @@ if [ "$UNMET" -eq 0 ] && [ -n "$BASE" ]; then
           self_hits=$(grep -ow -- "$sym" "$repo/$f" 2>/dev/null | wc -l | tr -d ' ')
           [ "${self_hits:-0}" -le 1 ] || continue
         fi
-        hits=$(git -C "$repo" grep -l -w -- "$sym" 2>/dev/null \
+        hits=$(git -C "$repo" -c core.quotePath=false grep -l -w -- "$sym" 2>/dev/null \
                | grep -v -Fx -- "$f" \
                | grep -Ev -i "$TEST_PATH_RE" \
                | head -1)
@@ -416,11 +452,11 @@ if [ "$UNMET" -eq 0 ] && [ -n "$BASE" ]; then
         fi
       done < <(git -C "$repo" diff -U0 "$repo_base" -- "$f" 2>/dev/null \
               | awk '/^\+\+\+/{next} /^\+/{print substr($0, 2)}' \
-              | grep -hoE '^[[:space:]]*(export[[:space:]]+(default[[:space:]]+)?)?(async[[:space:]]+)?(pub(\([^)]*\))?[[:space:]]+)?(function|const|class|def|fn|func|type|interface)[[:space:]]+[A-Za-z_][A-Za-z0-9_]*' 2>/dev/null \
+              | grep -hoE '^[[:space:]]*(export[[:space:]]+(default[[:space:]]+)?)?(pub(\([^)]*\))?[[:space:]]+)?(async[[:space:]]+)?(function|const|class|def|fn|func|type|interface)[[:space:]]+[A-Za-z_][A-Za-z0-9_]*' 2>/dev/null \
               | awk -v is_go="$is_go" '{
                   sym = $NF
                   is_pub = 0
-                  if ($0 ~ /^[[:space:]]*export[[:space:]]+/ || $0 ~ /^[[:space:]]*(async[[:space:]]+)?pub([[:space:]]|\()/) is_pub = 1
+                  if ($0 ~ /^[[:space:]]*export[[:space:]]+/ || $0 ~ /^[[:space:]]*pub([[:space:]]|\()/) is_pub = 1
                   if (is_go == 1 && sym ~ /^[A-Z]/) is_pub = 1
                   printf "%d\t%s\n", is_pub, sym
                 }' | sort -t$'\t' -k2,2 -k1,1nr | awk -F'\t' '!seen[$2]++' | head -12)
@@ -431,7 +467,7 @@ fi
 if [ "${#FINDINGS[@]}" -eq 0 ]; then
   if [ "$MODE" = report ]; then
     echo "checkpoint: queue empty — nothing uncommitted, unreferenced, or open."
-    [ -f "$SENTINEL" ] && echo "Every acceptance item is checked. Delivered → disarm now: remove the hook registration, installed checkpoint.sh, and rm -f $SENTINEL $OWNER $MARKER"
+    [ -f "$SENTINEL" ] && echo "Every acceptance item is checked. Delivered → disarm now: remove the hook registration, installed checkpoint.sh, and rm -f $SENTINEL $OWNER \"$ROOT\"/.omnipowers/continuous-gate*.last"
     exit 0
   fi
   gate_allow
@@ -468,8 +504,8 @@ state_payload="$(
           if (p ~ exempt) next
           print $0
         }'
-    git -C "$repo" diff --stat 2>/dev/null || true
-    git -C "$repo" diff --cached --stat 2>/dev/null || true
+    git -C "$repo" diff 2>/dev/null | git hash-object --stdin 2>/dev/null || true
+    git -C "$repo" diff --cached 2>/dev/null | git hash-object --stdin 2>/dev/null || true
     git -C "$repo" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null \
       | awk -v exempt="$EXEMPT_STATUS_RE" '$0 !~ exempt' \
       | head -40 \
@@ -484,7 +520,7 @@ if [ "$GATE_PROTO" = antigravity ]; then
   if command -v python3 >/dev/null 2>&1; then
     python3 -c 'import json, sys; print(json.dumps({"decision": "continue", "reason": sys.argv[1]}))' "$REASON"
   else
-    escaped=$(printf '%s' "$REASON" | awk '{gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); gsub(/\t/,"\\t"); printf "%s\\n", $0}')
+    escaped=$(printf '%s' "$REASON" | awk '{gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); gsub(/\r/,"\\r"); gsub(/\t/,"\\t"); printf "%s\\n", $0}')
     printf '{"decision":"continue","reason":"%s"}\n' "${escaped%\\n}"
   fi
   exit 0

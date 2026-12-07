@@ -37,6 +37,14 @@ assert_contains "$out_sw" "switched zh-CN → en" "switches locale cleanly on re
 
 out_st="$(run_inst "antigravity" "en" status)"
 assert_contains "$out_st" "brainstorming \\(linked locale: en\\)" "status reports linked locale for Antigravity"
+assert_contains "$out_st" "Antigravity[[:space:]]+→" "status includes selected Antigravity target (I-7)"
+assert_not_contains "$out_st" "Claude Code[[:space:]]+→" "status omits unselected Claude Code target (I-7)"
+assert_not_contains "$out_st" "Codex[[:space:]]+→" "status omits unselected Codex target (I-7)"
+
+out_cli_st="$(HOME="$TMP_HOME" bash "$OMNIPOWERS_ROOT/scripts/install-skills.sh" status --targets codex)"
+assert_contains "$out_cli_st" "Codex[[:space:]]+→" "status --targets codex shows Codex install state (I-7)"
+assert_not_contains "$out_cli_st" "Claude Code[[:space:]]+→" "status --targets codex hides Claude Code install state (I-7)"
+assert_not_contains "$out_cli_st" "Antigravity[[:space:]]+→" "status --targets codex hides Antigravity install state (I-7)"
 
 out_un="$(HOME="$TMP_HOME" bash "$OMNIPOWERS_ROOT/scripts/install-skills.sh" uninstall antigravity)"
 assert_contains "$out_un" "removed .*/\\.gemini/config/skills/brainstorming" "uninstall removes Antigravity symlinks"
@@ -79,6 +87,10 @@ printf '# comment line\r\ntargets = "codex, agy" # inline comment\r\nlocale = '\
 conf_out="$(HOME="$TMP_HOME" bash "$FAKE_REPO/scripts/install-skills.sh" dev)"
 assert_contains "$conf_out" "selected locale: zh-CN" ".install.conf parses single-quoted locale without trailing newline"
 assert_contains "$conf_out" "targets: codex antigravity" ".install.conf parses double-quoted targets with inline comment and spaces"
+conf_st="$(HOME="$TMP_HOME" bash "$FAKE_REPO/scripts/install-skills.sh" status)"
+assert_contains "$conf_st" "Codex[[:space:]]+→" ".install.conf status includes configured Codex target (I-7)"
+assert_contains "$conf_st" "Antigravity[[:space:]]+→" ".install.conf status includes configured Antigravity target (I-7)"
+assert_not_contains "$conf_st" "Claude Code[[:space:]]+→" ".install.conf status filters out unconfigured Claude Code target (I-7)"
 
 # 2) Empty TARGETS in .install.conf or CLI exits 2
 printf 'targets = "" # empty\n' > "$FAKE_REPO/.install.conf"

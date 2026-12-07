@@ -34,6 +34,8 @@ EVERY REPOSITORY MARKDOWN DOCUMENT IS REACHED FROM ITS SET'S ENTRYPOINT — NEVE
 | Task signal | Read | Skip unless the task expands |
 | --- | --- | --- |
 | <what the reader is about to do> | `<exact-file.md>` | `<neighbouring files>` |
+
+No signal matches → <read the smallest plausible document, or ask>.
 ```
 
 - Non-routing generated indexes or manifests serve tooling outside reader routing → those artifacts MAY exist, provided the entrypoint does not route readers to them.
@@ -52,4 +54,4 @@ EVERY REPOSITORY MARKDOWN DOCUMENT IS REACHED FROM ITS SET'S ENTRYPOINT — NEVE
 - The repository Markdown set you are about to change has no entrypoint, has multiple entrypoints, or has an entrypoint out of sync with disk → read `@repairing-a-doc-set.md` and apply it.
 - Discovering redundancy, dead paths, or structural defects outside your assigned scope → you MUST report the exact path and defect in your reply and MUST NOT restructure out-of-scope files or host `standards` documents unprompted.
 - A document describes a specific directory or module and the host does not centralize docs → the document SHOULD live in that directory.
-- Creating a new documentation set with no existing home → use artifact role `design-docs` resolved per `using-omnipowers` (fallback `docs/`), and you MUST NOT introduce a second entrypoint filename where the host already uses one.
+- Creating a new documentation set with no existing home → you MUST use artifact role `design-docs` resolved per `using-omnipowers` (fallback `docs/`), and you MUST NOT introduce a second entrypoint filename where the host already uses one.

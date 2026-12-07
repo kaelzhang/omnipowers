@@ -119,8 +119,9 @@ if [ -z "$LOCALE" ] || [[ "$LOCALE" == */* ]] || [ ! -d "$SKILLS_ROOT/$LOCALE" ]
 fi
 SKILLS_DIR="$SKILLS_ROOT/$LOCALE"
 
-target_dir()   { case "$1" in claude) printf '%s' "$CLAUDE_DIR" ;; codex) printf '%s' "$CODEX_DIR" ;; antigravity) printf '%s' "$ANTIGRAVITY_DIR" ;; esac; }
-target_label() { case "$1" in claude) printf 'Claude     ' ;; codex) printf 'Codex      ' ;; antigravity) printf 'Antigravity' ;; esac; }
+target_dir()          { case "$1" in claude) printf '%s' "$CLAUDE_DIR" ;; codex) printf '%s' "$CODEX_DIR" ;; antigravity) printf '%s' "$ANTIGRAVITY_DIR" ;; esac; }
+target_label()        { case "$1" in claude) printf 'Claude     ' ;; codex) printf 'Codex      ' ;; antigravity) printf 'Antigravity' ;; esac; }
+target_status_label() { case "$1" in claude) printf 'Claude Code' ;; codex) printf 'Codex' ;; antigravity) printf 'Antigravity' ;; esac; }
 
 normalize_targets() {
   local raw="${1//,/ }" out="" t canon
@@ -287,9 +288,10 @@ print_status() {
   info ""
   info "${B}Install state${N}"
   info "  targets: $TARGETS"
-  status_target "Claude Code" "$CLAUDE_DIR"
-  status_target "Codex" "$CODEX_DIR"
-  status_target "Antigravity" "$ANTIGRAVITY_DIR"
+  local t
+  for t in $TARGETS; do
+    status_target "$(target_status_label "$t")" "$(target_dir "$t")"
+  done
 }
 
 INSTALL_ERRORS=0
