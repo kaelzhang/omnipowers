@@ -70,14 +70,13 @@ Ruling record — a `design-docs` artifact, location resolved per `using-omnipow
 ```
 
 - A ruling is decided → you MUST write its entry before acting on it.
-- Implementing a ruling → you MUST commit it apart from other work, under the host's `vcs` convention.
 
 ## Exiting
 
 - The deadline has passed → you MUST finish and commit the step in hand, start no new work, and exit.
 - The user ends the mode, or `continuous-work-mode` disarms on delivery → you MUST exit.
 - Exiting → you MUST disarm `continuous-work-mode` and delete the managed state.
-- Exiting → you MUST present every record entry to the user as a decision under `confirming-with-the-user`, stating what was done and what undoing it costs.
+- Exiting → you MUST present all recorded entries in one consolidated summary table stating what was done and what undoing each item costs, letting the user approve the batch or name specific IDs to revert.
 - The user's answer differs from the recorded choice → you MUST undo the ruling's commits and carry out the answer.
 
 ## Red Flags — STOP if you catch yourself thinking

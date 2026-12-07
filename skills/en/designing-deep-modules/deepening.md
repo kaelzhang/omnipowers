@@ -33,8 +33,7 @@ The dependency is true external → the deepened module MUST take the dependency
 
 ## Test Migration: Replace, Don't Layer
 
-When deepening absorbs shallow modules → you MUST replace their implementation-coupled tests by performing these steps in order:
+When deepening absorbs shallow modules → you MUST replace their implementation-coupled internal tests:
 
-1. Write interface-level tests first; cover, through the deepened module's interface, the same observable behavior the old tests guarded; assert outcomes a caller can see, never internal state.
-2. Verify equivalent coverage by walking the old suite as a checklist; keep both suites until every behavior the old suite guarded is exercised through the interface.
-3. After verifying equivalent coverage → delete the implementation-coupled tests.
+1. Write interface-level tests asserting observable caller-visible outcomes for every behavior the old tests guarded.
+2. Verify coverage equivalence against the old test cases, then delete the implementation-coupled internal tests immediately rather than keeping duplicate suites alive.

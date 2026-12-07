@@ -1,6 +1,6 @@
 ---
 name: brainstorming
-description: "Use before building anything — a feature, a behavior change, scaffolding, a refactor — you MUST state the goal and its delivery criteria (「终极目标」「交付标准」) in one line before writing code, and settle with the user the goal, any technical approach with more than one viable option, an unresolvable blocker, a serious risk, or a disagreement. Order and timing are yours."
+description: "Use before building features, behavior changes, scaffolding, or refactors — you MUST state the goal and delivery criteria (「终极目标」「交付标准」) in one line and settle multi-option approaches, risks, or blockers before coding"
 ---
 
 # Brainstorming
@@ -44,7 +44,7 @@ Efficient execution — the order and execution that reach the settled goal in t
 - Planning the order and execution of the work → you MUST choose efficient execution.
 - Choosing order or execution for speed → you MUST NOT lower the goal, the delivery criteria, or the technical approach.
 
-The design centres on a module interface and the alternatives are non-obvious → read `@design-it-twice.md` and apply it before settling on one.
+The design defines a cross-subsystem or public module interface with non-obvious structural trade-offs → read `@design-it-twice.md` and apply it before settling on one.
 
 Reasoning and research cannot settle a design question → you MAY answer it with a throwaway prototype built under the `prototyping` skill's full rule-set.
 

@@ -10,14 +10,14 @@
 | --- | --- |
 | [using-omnipowers](skills/zh-CN/using-omnipowers/SKILL.md) | 开始任何任务或对话时——了解 omnipowers 技能的运作方式；回复前检查并调用适用的技能 |
 | [fixing-bugs](skills/zh-CN/fixing-bugs/SKILL.md) | 遇到任何 bug、崩溃、测试失败、回归或意外行为时——修改生产代码前，你 MUST 先复现为红，并指出根因 |
-| [honoring-user-requirements](skills/zh-CN/honoring-user-requirements/SKILL.md) | 用户提出每一项要求时——你 MUST 当场按原意记录，在每个检查点用证据验证，确认后准确执行 |
-| [verification-before-completion](skills/zh-CN/verification-before-completion/SKILL.md) | 准备声明工作已完成、问题已修复或检查已通过时——你 MUST 先运行验证并阅读输出，再作出成功声明 |
-| [code-auditing](skills/zh-CN/code-auditing/SKILL.md) | 工作即将推进到合并、PR、发布或交接时，或用户要求检查点评审、标准审计等任何评审时；每个发现项都要有证据，继续前修复 Critical/Important 问题。普通提交不触发评审 |
+| [honoring-user-requirements](skills/zh-CN/honoring-user-requirements/SKILL.md) | 长期项目规则或多约束任务要求——逐字保留用户原话（单轮直接任务免建工作台账），在声明完成前统一用证据核验 |
+| [verification-before-completion](skills/zh-CN/verification-before-completion/SKILL.md) | 准备声明工作已完成、问题已修复或检查已通过时——在当前代码树运行证明命令、保留真实退出码，并仅读取精简摘要而非整篇全绿日志 |
+| [code-auditing](skills/zh-CN/code-auditing/SKILL.md) | 完整里程碑即将合并/PR/发布或用户明确要求审计时——在 `merge-base..HEAD` 上执行一次只读独立评审，只报告带 `file:line` 证据的可行动发现项 |
 | [brainstorming](skills/zh-CN/brainstorming/SKILL.md) | 开始构建前——用一行写明目标和交付标准，并与用户确定目标、有多个可行选项的技术方案、阻塞项、严重风险或分歧。先后顺序、时间和执行方式由代理按最佳实践、以最高效率决定 |
 | [writing-plans](skills/zh-CN/writing-plans/SKILL.md) | 跨模块规格拆解或执行书面 `plan.md` 时——零占位符锁定精确路径、模块契约与验收项；独立模块并行执行，在里程碑收尾集中验证 |
 | [keeping-work-in-flight](skills/zh-CN/keeping-work-in-flight/SKILL.md) | 每次代理返回和每轮结束时——统计运行中的工作，阅读前为每个空闲范围派发一次受追踪的调用，不留下完成后无法唤醒你的工作 |
-| [using-git-worktrees](skills/zh-CN/using-git-worktrees/SKILL.md) | 功能开发需要隔离时——你 MUST 使用宿主的原生 worktree 工具，或以 `git worktree` 作为后备方案，确保工作区隔离 |
-| [finishing-a-development-branch](skills/zh-CN/finishing-a-development-branch/SKILL.md) | 工作已完成并通过验证时——验证，不开 PR、不问用户地合并进主干（只有宿主声明了 PR 流程时才开 PR），只清理自己创建的内容 |
+| [using-git-worktrees](skills/zh-CN/using-git-worktrees/SKILL.md) | 多代理并行写入、深度重构、检出目录有他人未提交改动或显式请求隔离时——先检测现有隔离，不建嵌套 worktree，跳过多余全量冷编译 |
+| [finishing-a-development-branch](skills/zh-CN/finishing-a-development-branch/SKILL.md) | 分支或 worktree 已完成验证准备落地时——不问用户地合入目标分支（快进合并免跑第二遍全量测试），并清理已合并的 worktree |
 | [writing-skills](skills/zh-CN/writing-skills/SKILL.md) | 创建或编辑技能时——你 MUST 先写测试，在没有技能时观察代理失败，再开发技能；遵循 `AGENTS.md` |
 | [confirming-with-the-user](skills/zh-CN/confirming-with-the-user/SKILL.md) | 遇到由用户决定的事项时，如目标、技术方案、评审发现项、取舍——负责界定哪些事由用户决定、哪些问题绝不提问；用直白的选项说明影响并给出推荐，互不依赖的决策可同轮分组呈现 |
 | [domain-modeling](skills/zh-CN/domain-modeling/SKILL.md) | 建立项目术语时——根目录的 `CONTEXT.md` 术语表列出弃用的同义词，ADR 通过三项检验后建立；决定一经确定立即记录 |
@@ -26,7 +26,7 @@
 | [researching](skills/zh-CN/researching/SKILL.md) | 通过调查回答问题时——每项声明都追溯到负责该事实的一手来源，以带引用的发现文件交付 |
 | [resolving-merge-conflicts](skills/zh-CN/resolving-merge-conflicts/SKILL.md) | 正在合并或 rebase 且存在冲突时——逐个 hunk 追溯意图；不在冲突 hunk 中发明行为，不用 `--abort` 逃避 |
 | [writing-handoffs](skills/zh-CN/writing-handoffs/SKILL.md) | 用户要求交接会话时——压缩成一份引用证据、提供指针而非复制内容的文档，让没有上下文的代理能接手 |
-| [committing-work](skills/zh-CN/committing-work/SKILL.md) | 组织每次提交时——每次只提交一个连贯的逻辑变更，逐路径暂存，用最小且充分的检查证明，提交消息独立可读且不署名任何工具 |
+| [committing-work](skills/zh-CN/committing-work/SKILL.md) | 里程碑提交——按显式路径暂存与提交一项完整且经验证的逻辑变更、零工具署名，除非用户要求或宿主声明否则提交保留在本地 |
 | [writing-documentation](skills/zh-CN/writing-documentation/SKILL.md) | 创建或重组长期维护的文档时——每组文档只有一个入口，按读者任务指向确切文件，并随变更同步更新 |
 | [optimizing-context](skills/zh-CN/optimizing-context/SKILL.md) | 用户明确要求精简上下文、精简知识库或优化输入大小时——盘点真实运行时加载，剔除工具已强制的冗余，无损保留裁定原文，植错验证字节预算与可达闸门，并证明适用规则仍能触发 |
 | [refactoring-architecture](skills/zh-CN/refactoring-architecture/SKILL.md) | 用户明确要求深度架构重构时——先核验书面深度架构评审报告并确定向前兼容策略，制定模块映射表与锁定契约，在冻结公共接口测试的前提下按模块窄上下文并行写完全部代码（期间零编译零测试），最后集中一次编译与测试收敛 |

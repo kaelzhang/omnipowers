@@ -132,17 +132,9 @@ for repo in "${REPOS[@]}"; do
     [ -n "$br" ] && add "no upstream in $label: branch '$br' has never been pushed"
   fi
 
-  # 3. Untracked files that committed code already references — the shape that
-  #    passes locally and breaks every other checkout.
-  #
-  #    Two corrections, both made after this fired on correct work. A bare
-  #    `git grep` searches the WORKING TREE, so a module another session is
-  #    still writing was reported as already committed and broken; asking HEAD
-  #    is what makes this a statement about the commit. And the candidate must
-  #    be a source file: the defect is a module declared and never tracked, and
-  #    matching every stem flagged two thousand capture frames because a log
-  #    somewhere contains the word "0001". A gate that argues with correct work
-  #    teaches people to skip it.
+  # 3. Untracked files that committed code already references — run only when
+  #    open acceptance items reach 0 so intermediate stops stay sub-second.
+  if [ "$UNMET" -eq 0 ]; then
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     case "$f" in .omnipowers/*|.agents/hooks/*|.claude/hooks/*) continue ;; esac
@@ -176,6 +168,7 @@ for repo in "${REPOS[@]}"; do
       add "untracked but referenced by committed code: $f"
     fi
   done < <(git -C "$repo" ls-files --others --exclude-standard 2>/dev/null | head -40)
+  fi
 done
 
 # 4. Open items on the declared defect checklists.
@@ -187,8 +180,8 @@ for d in ${DEFECTS[@]+"${DEFECTS[@]}"}; do
 done
 
 # 5. Capability built with no way in: a symbol this round added, referenced
-#    nowhere outside the file that defines it.
-if [ -n "$BASE" ]; then
+#    nowhere outside the file that defines it (run at delivery when UNMET == 0).
+if [ "$UNMET" -eq 0 ] && [ -n "$BASE" ]; then
   changed=$(git -C "$ROOT" diff --name-only "$BASE"..HEAD 2>/dev/null; git -C "$ROOT" diff --name-only 2>/dev/null)
   while IFS= read -r f; do
     [ -n "$f" ] && [ -f "$ROOT/$f" ] || continue

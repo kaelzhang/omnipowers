@@ -84,4 +84,15 @@ zh_gate="$(cat "$OMNIPOWERS_ROOT/skills/zh-CN/continuous-work-mode/installing-th
 assert_contains "$en_gate" '\.agents/hooks\.json' "en installing-the-gate documents .agents/hooks.json"
 assert_contains "$zh_gate" '\.agents/hooks\.json' "zh-CN installing-the-gate documents .agents/hooks.json"
 
+# 9. Expensive symbol scan is skipped while UNMET > 0, and runs once UNMET == 0
+printf 'pub fn unused_symbol_xyz() {}\n' > "$REPO/lib.rs"
+git -C "$REPO" add lib.rs && git -C "$REPO" commit -qm "add unreferenced symbol"
+base_sha="$(git -C "$REPO" rev-parse HEAD~1)"
+printf 'goal=ship lib\nbase=%s\n- [ ] finish wiring\n' "$base_sha" > "$REPO/.omnipowers/continuous-mode"
+rep_open="$(cd "$REPO" && bash "$CKPT")"
+assert_not_contains "$rep_open" 'defined but never referenced' "skips whole-repo symbol scan while acceptance items remain open"
+printf 'goal=ship lib\nbase=%s\n- [x] finish wiring\n' "$base_sha" > "$REPO/.omnipowers/continuous-mode"
+rep_done="$(cd "$REPO" && bash "$CKPT")"
+assert_contains "$rep_done" 'defined but never referenced.*unused_symbol_xyz' "runs symbol scan once acceptance items reach 0"
+
 summary

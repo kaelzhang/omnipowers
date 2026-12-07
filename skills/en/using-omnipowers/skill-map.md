@@ -12,8 +12,8 @@ brainstorming → writing-plans → keeping-work-in-flight → finishing-a-devel
 
 - **brainstorming** — the pre-build gate on the goal, its delivery criteria, and its technical approach, and best-practice, efficient planning of how and in what order to build.
 - **writing-plans** — conversion of a multi-module goal into a contract-level implementation plan and execution of written plans (parallelizing independent modules via `keeping-work-in-flight` or batching coupled steps inline).
-- **finishing-a-development-branch** — integration and cleanup after work is done and verified: merge into the target branch (an integration branch or the mainline) without asking, or a PR under a host PR workflow, then removal of every merged worktree; merge conflicts belong to `resolving-merge-conflicts`.
-- **using-git-worktrees** — isolation before work starts, including existing-isolation detection, preference for the host's native mechanism, baseline verification, and return to the target branch; excludes integration (`finishing-a-development-branch`).
+- **finishing-a-development-branch** — integration and cleanup after work is done and verified: merge into the target branch without asking (reusing standing evidence on fast-forward merges), or open a PR under a host PR workflow, then remove every merged worktree; merge conflicts belong to `resolving-merge-conflicts`.
+- **using-git-worktrees** — workspace isolation when parallel agents write, deep refactoring runs, the checkout holds unrelated edits, or isolation is requested, skipping redundant cold rebuilds; excludes integration (`finishing-a-development-branch`).
 
 ## On-ramps — something is wrong
 
@@ -29,14 +29,14 @@ brainstorming → writing-plans → keeping-work-in-flight → finishing-a-devel
 
 ## Underneath everything — cross-cutting disciplines
 
-- **confirming-with-the-user** — presentation of a single decision to the user, including options, impacts, recommendation, and prose; owner of which decisions belong to the user and which questions are never asked, across skills.
-- **verification-before-completion** — evidence requirements before every completion claim, including "done/fixed/passing" claims.
-- **honoring-user-requirements** — the standing and work requirement ledgers, plus the user's requirements in the host entrypoints: read before acting at each session start, compaction, and new piece of work; instructions recorded as stated, verified with evidence at each return and before claims, and carried out exactly once confirmed; appeals governed by `confirming-with-the-user`.
+- **confirming-with-the-user** — presentation of user-owned decisions with options, impacts, and recommendation, grouping independent decisions in one turn and linking already-delivered artifacts; owner of which decisions belong to the user and which questions are never asked.
+- **verification-before-completion** — current-tree evidence and exit-code checks before every completion claim, reusing standing evidence and reading concise summaries instead of dumping full passing logs.
+- **honoring-user-requirements** — standing and multi-round work requirement ledgers plus host entrypoint rules: read at session start and compaction, recorded verbatim when multi-round or standing, and verified with evidence before completion claims; appeals governed by `confirming-with-the-user`.
 - **keeping-work-in-flight** — counting running work, dispatching one tracked call per idle ownership scope, and then reading at each agent return and before round end; owner of the independence gate for fan-out and continuation past the round.
-- **continuous-work-mode** — explicit activation by the user of a stop-time command gate checking the queue before round end, armed for a goal the user may change while it runs, with no request to continue; mechanization of `keeping-work-in-flight`.
-- **managed-mode** — explicit activation by the user of a time-boxed mode in which every ruling is decided through research instead of asked, recorded, and replayed after exit; arms `continuous-work-mode` to keep the work moving.
-- **committing-work** — formation of an individual commit as one coherent change, with explicit paths, the smallest proving check, and a standalone message; excludes integration (`finishing-a-development-branch`) and code judgment (`code-auditing`).
-- **code-auditing** — code review and audit, routed in Phase 1 between checkpoint review of finished work before it advances (merge-base range, reviewed against its requirements) and standards audit against the host's compounding checklist; findings recorded and acted on by severity.
+- **continuous-work-mode** — explicit activation by the user of a stop-time command gate checking the queue before round end, running full unreferenced-symbol scans only once open checklist items reach zero; mechanization of `keeping-work-in-flight`.
+- **managed-mode** — explicit activation by the user of a time-boxed mode in which every ruling is decided through research instead of asked, recorded, and replayed in one consolidated summary table after exit; arms `continuous-work-mode`.
+- **committing-work** — milestone commit formation as one coherent verified change with explicit paths, zero tool attribution, and remote pushes only when requested or declared; excludes integration (`finishing-a-development-branch`) and code judgment (`code-auditing`).
+- **code-auditing** — independent milestone review before merge/PR/release or on explicit audit request, using scoped `merge-base..HEAD` diffs and concise actionable findings without multi-round checklist cold-starts.
 
 ## Crossing sessions
 

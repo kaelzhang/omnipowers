@@ -1,6 +1,6 @@
 ---
 name: writing-documentation
-description: Use when creating or changing durable documentation — "write a README", "document this module", "reorganize the docs", "our docs are a mess", "nobody can find the right doc" — or when adding, removing, splitting, or renaming any long-lived Markdown (README, architecture doc, contributor/agent entrypoint, a docs tree) — you MUST keep the set reachable from one entrypoint.
+description: Use when creating, restructuring, or editing durable Markdown documentation ("write a README", "document this module", "reorganize the docs") — you MUST keep every document reachable from one entrypoint per set
 ---
 
 # Writing Documentation

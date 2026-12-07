@@ -1,6 +1,6 @@
 ---
 name: writing-skills
-description: Use when creating, editing, writing, hardening, verifying, or cutting down any skill (a SKILL.md) — "大砍", "精简" — before deployment, when tuning a skill's description so it triggers/fires reliably, or when a skill keeps getting rationalized around — you MUST develop it test-first, watching an agent fail without it before you write a word
+description: Use when creating, editing, hardening, or pruning a skill (SKILL.md, "大砍", "精简") — you MUST develop new rules test-first against observed baseline failures
 ---
 
 # Writing Skills
@@ -213,10 +213,8 @@ When shipping a skill → you MUST NOT include:
 
 ## STOP — Before Moving to the Next Skill
 
-- After writing or editing a skill → you MUST complete its full verification before starting another.
-- When writing or editing skills → you MUST NOT batch-create them and test them later.
-- Before the current skill is verified → you MUST NOT move to the next skill.
-- When considering "batching is more efficient" → you MUST NOT skip testing.
+- Authoring a new skill or adding new behavioral rules → you MUST complete its full RED → GREEN → REFACTOR verification before starting another new skill, and you MUST NOT batch-author unverified new skills.
+- Pruning obsolete rules backed by fitness or benchmark evidence, or syncing cross-skill references → you MAY apply the cuts in cohesive batches verified by the repository's structural, parity, style, and contract tests.
 
 ## Skill Development Checklist
 

@@ -56,7 +56,7 @@ Writing a Codex round's brief → the brief MUST state:
 - A round exits → you MUST read its `-o` file and its report file.
 - A round exits → you MUST NOT read the harness's captured stdout for the round's result.
 - A round's report claims a result → you MUST verify it under `verification-before-completion` before relying on it.
-- A round's passing result came from its own build directory or sandbox → you MUST rerun the decisive command in the host environment before relying on it.
+- A round's sandbox lacked permissions or dependencies to execute the decisive check → you MUST run that check in the host environment before relying on the round; when the round already ran the check in the same environment and logged its exit code, you MUST NOT re-run it blindly.
 
 ## A long or silent round
 

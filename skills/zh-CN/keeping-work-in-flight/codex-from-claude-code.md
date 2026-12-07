@@ -56,7 +56,7 @@ codex exec -m <model> -c model_reasoning_effort=<effort> -s <sandbox> -C <workdi
 - 轮次退出时 → 你 MUST 读取它的 `-o` 文件和报告文件。
 - 轮次退出时 → 你 MUST NOT 从 harness 捕获的 stdout 里读取这个轮次的结果。
 - 轮次的报告声明了某个结果时 → 你 MUST 先按 `verification-before-completion` 验证，再依赖这个结果。
-- 轮次的通过结果来自它自己的构建目录或沙箱时 → 你 MUST 先在宿主环境里重跑起决定作用的命令，再依赖这个结果。
+- 轮次所在沙箱缺少权限或依赖而未能执行起决定作用的检查时 → 你 MUST 先在宿主环境补跑此检查再依赖结果；轮次已在相同环境运行此检查并记录退出码时，你 MUST NOT 盲目重复运行。
 
 ## 运行很久或没有输出的轮次
 

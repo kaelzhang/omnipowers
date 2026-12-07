@@ -1,6 +1,6 @@
 ---
 name: domain-modeling
-description: Use when building or sharpening a project's domain model — naming concepts, maintaining a glossary / ubiquitous language (CONTEXT.md), recording an ADR, or when terms drift, overload, or contradict the code — you MUST sharpen each ambiguous term to one canonical definition and record it the moment it lands
+description: Use when the project maintains CONTEXT.md or docs/adr/ and domain terms conflict with code, or when asked to model domain terms or record an ADR — you MUST converge each ambiguous term to one canonical definition
 ---
 
 # Domain Modeling
@@ -16,10 +16,9 @@ While designing or discussing the domain → you MUST perform each action below 
 3. A definition or relationship is proposed → you MUST invent concrete scenarios that probe its boundaries.
 4. A claim is made about how the domain works → you MUST check whether the code agrees, and surface any contradiction.
 
-## Record the Moment It Lands
+## Recording Resolutions
 
-- A term is resolved → you MUST update the glossary **in that moment**.
-- Glossary updates → you MUST NOT batch them to the end of the session.
+- Terms are resolved in a project using a glossary (or when asked to create one) → you MUST update `CONTEXT.md` before ending the round, batching same-round term updates into one write.
 - Writing or updating the glossary → read `@context-format.md` and apply it.
 - A decision passes the ADR gate below → read `@adr-format.md` and apply it.
 

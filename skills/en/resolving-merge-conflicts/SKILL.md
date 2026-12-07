@@ -1,6 +1,6 @@
 ---
 name: resolving-merge-conflicts
-description: Use when resolving conflicts in an in-progress git merge, rebase, or cherry-pick — conflict markers in files, "both modified" status, "fix conflicts and then run git rebase --continue", a merge or rebase that stopped partway — you MUST trace both sides of every hunk to their source commits and resolve by intent, never by text
+description: Use when resolving conflicts in an in-progress git merge, rebase, or cherry-pick ("both modified", conflict markers) — you MUST resolve each hunk by source intent without inventing behavior
 ---
 
 # Resolving Merge Conflicts
@@ -49,7 +49,7 @@ git blame <side> -- <file>            # which commit introduced each conflicting
 git show <commit>                     # the introducing commit: message + full diff
 ```
 
-For each side's change → you MUST read the introducing commit's message and diff.
+- A hunk is purely mechanical and self-evident from `:1:`, `:2:`, and `:3:` (lockfiles, non-overlapping import lists, version bumps) → you MAY resolve it directly from the three stages; for every semantic hunk → you MUST read each side's introducing commit message and diff.
 
 ## The Resolution Contract
 

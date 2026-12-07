@@ -6,9 +6,9 @@
 
 - Before restructuring a set with no entrypoint, multiple entrypoints, or an entrypoint that no longer matches what is on disk → you MUST tell the user what you found (the set, the specific defect, and what the repair touches) and get their agreement.
 
-## 2. Read the whole set
+## 2. Inspect scope across the set
 
-- Before writing a single row → you MUST read every document in the set.
+- Before writing a single row → you MUST inspect each document's headings and opening scope summary accurately enough to route tasks without guessing.
 
 ## 3. Inventory
 

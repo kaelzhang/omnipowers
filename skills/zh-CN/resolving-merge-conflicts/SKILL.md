@@ -1,6 +1,6 @@
 ---
 name: resolving-merge-conflicts
-description: 在处理进行中的 git merge、rebase 或 cherry-pick 冲突时使用——文件中有冲突标记、状态为 "both modified"、提示 "fix conflicts and then run git rebase --continue"、合并或 rebase 中途停止——你 MUST 将每个 hunk 的两边追溯到来源提交，按意图解决，绝不只看文本
+description: 在处理进行中的 git merge、rebase 或 cherry-pick 冲突（文件含冲突标记、"both modified"）时使用——你 MUST 按来源意图解决每个 hunk，绝不凭空添加行为
 ---
 
 # 解决合并冲突
@@ -49,7 +49,7 @@ git blame <side> -- <file>            # which commit introduced each conflicting
 git show <commit>                     # the introducing commit: message + full diff
 ```
 
-对每一边的变更 → 你 MUST 阅读引入变更的提交信息和 diff。
+- hunk 属于仅凭 `:1:`、`:2:`、`:3:` 即可判明意图的纯机械冲突（锁文件、不重叠的导入列表、单纯版本号递增）时 → 你 MAY 直接依据三方内容解决；其余语义冲突 → 你 MUST 阅读双方引入变更的提交信息和 diff。
 
 ## 解决冲突的契约
 

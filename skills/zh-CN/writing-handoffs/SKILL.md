@@ -77,7 +77,7 @@ description: 仅在用户明确要求将本次会话交接或压缩给另一个 
 ## 位置
 
 - 交接位置 — 按 `using-omnipowers` 解析的 `work-state` 位置，回退路径为 `.omnipowers/handoffs/YYYY-MM-DD-<purpose>.md`，其中 `<purpose>` 是简短的 kebab-case 标识。
-- 隔离工作区中的交接 — 按 `using-git-worktrees` 的规则返回主干后编写的交接文档。
+- 工作仍在隔离 worktree 内进行且尚未完工时 → 你 MUST 在交接文档中记录当前活跃 worktree 路径与分支名，不为写交接而提前合并半成品。
 - 宿主已维护当前 work-state 文档 → 你 MUST 更新这些文档，并将交接文档写成指向它们的指针：当前状态、阻塞项和下一行动只在宿主文档中写一次，在此引用。
 - 写完交接文档后 → 你 MUST 向用户报告文件路径。
 

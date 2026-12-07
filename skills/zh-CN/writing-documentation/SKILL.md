@@ -1,6 +1,6 @@
 ---
 name: writing-documentation
-description: 创建或修改持久文档时使用，包括“写 README”“为模块写文档”“重组文档”“文档很乱”“没人找得到合适文档”，或添加、删除、拆分、重命名任何长期保留的 Markdown（README、架构文档、贡献者或 agent 入口、文档树）；你 MUST 保证整组文档能从一个入口到达。
+description: 创建、重组或修改持久 Markdown 文档（“写 README”、“为模块写文档”、“重组文档”）时使用——你 MUST 保证每组文档都能从唯一入口到达
 ---
 
 # 编写文档

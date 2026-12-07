@@ -12,8 +12,8 @@ brainstorming → writing-plans → keeping-work-in-flight → finishing-a-devel
 
 - **brainstorming** — 构建前围绕目标、交付标准和技术方案的闸门，以及按最佳实践、高效地安排怎么做和先后顺序。
 - **writing-plans** — 将跨模块目标转为契约级实现计划，并执行书面计划（独立模块按 `keeping-work-in-flight` 并行，耦合步骤在会话内批量连续实现）。
-- **finishing-a-development-branch** — 工作完成并验证后的集成和清理：不问用户地合并进目标分支（集成分支或主干），或在宿主 PR 流程下开 PR，然后移除每个已合并的 worktree；合并冲突归 `resolving-merge-conflicts`。
-- **using-git-worktrees** — 工作开始前的隔离，包含检测现有隔离、优先使用宿主原生机制、验证基线和返回目标分支；不包含集成（`finishing-a-development-branch`）。
+- **finishing-a-development-branch** — 工作完成并验证后的集成和清理：不问用户地合入目标分支（快进合并直接复用同树有效证据），或在宿主 PR 流程下开 PR，然后移除每个已合并的 worktree；合并冲突归 `resolving-merge-conflicts`。
+- **using-git-worktrees** — 在多代理并行写入、深度重构、检出目录含无关改动或显式请求隔离时确保隔离工作区就绪，跳过多余全量冷编译；不包含集成（`finishing-a-development-branch`）。
 
 ## 入口 — 出现问题
 
@@ -29,14 +29,14 @@ brainstorming → writing-plans → keeping-work-in-flight → finishing-a-devel
 
 ## 贯穿全程 — 通用纪律
 
-- **confirming-with-the-user** — 向用户呈现单个决策，包含选项、影响、建议和文字表述；负责跨技能界定哪些事由用户决定、哪些问题绝不提问。
-- **verification-before-completion** — 每次完成声明前的证据要求，包含“完成 / 已修复 / 通过”声明。
-- **honoring-user-requirements** — 长期台账、工作台账，以及用户写在宿主入口文件里的要求：每次会话开始、上下文压缩和开始新工作时先读再行动；按原意记录指令，每次返回和作出声明前用证据验证，确认后严格执行；异议由 `confirming-with-the-user` 约束。
+- **confirming-with-the-user** — 向用户呈现归属用户的决策，包含选项、影响与建议，互不依赖的决策同轮合并分组并支持链接引用已交付产物；负责跨技能界定哪些事由用户决定、哪些问题绝不提问。
+- **verification-before-completion** — 每次完成声明前的当前代码树证据与退出码核查，复用同树有效证据并仅读取精简摘要而非整篇全绿日志。
+- **honoring-user-requirements** — 长期台账、跨轮次工作台账及宿主入口要求：会话启动和压缩恢复时先读，长期或多约束要求逐字留档，完成声明前统一用证据核验；申诉由 `confirming-with-the-user` 约束。
 - **keeping-work-in-flight** — 统计运行中的工作，为每个空闲的职责范围派发一次受追踪的调用，并在每次 agent 返回和轮次结束前读取；负责并行派发的独立性闸门和跨轮次延续。
-- **continuous-work-mode** — 用户明确激活的结束前命令闸门，在轮次结束前检查队列，围绕一个运行期间用户能修改的目标启用，从不请求继续；将 `keeping-work-in-flight` 机制化。
-- **managed-mode** — 用户明确启用的限时模式：每项裁定都靠调研自行作出而不询问，记录下来，退出后回放；启用 `continuous-work-mode` 保持推进。
-- **committing-work** — 将一次独立提交组织成连贯变更，使用明确路径、能证明变更的最小检查和独立可读的消息；不包含集成（`finishing-a-development-branch`）和代码判断（`code-auditing`）。
-- **code-auditing** — 代码评审和审计，在阶段 1 分流：已完成工作推进前的检查点评审（评审从 merge-base 开始的差异范围，并对照要求检查），或对照宿主持续积累的检查清单审计标准符合性；按严重程度记录并处理发现项。
+- **continuous-work-mode** — 用户明确激活的结束前命令闸门，在轮次结束前检查队列，仅在验收项清零准备收尾时运行全仓未引用符号扫描；将 `keeping-work-in-flight` 机制化。
+- **managed-mode** — 用户明确启用的限时模式：每项裁定都靠调研自行作出而不询问，记录后在退出时以单张汇总表一次性回放；启用 `continuous-work-mode`。
+- **committing-work** — 在里程碑完成或用户请求时组织完整且经验证的提交，采用显式路径与零工具署名，仅在用户要求或宿主声明时推送；不包含集成（`finishing-a-development-branch`）和代码判断（`code-auditing`）。
+- **code-auditing** — 里程碑合并/PR/发布前或用户明确请求时的独立代码评审，限定 `merge-base..HEAD` 范围并只报告可行动发现项，不做多轮清单冷启动生成。
 
 ## 跨会话
 

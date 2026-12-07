@@ -1,6 +1,6 @@
 ---
 name: designing-deep-modules
-description: 设计或重组模块（module）、接口（interface）、服务（service）、包装（wrapper）、层（layer）或 API 暴露面（API surface）时使用，包括解耦或分层（"解耦", "分层"）、设置接缝（seam），或以“方便测试”（"for testability"）、“保持整洁”（"to keep it clean"）为由添加抽象；你 MUST 让每个模块成为深模块，用完整定义的小接口承载实质行为，不保留透传模块或只有一个实现的抽象
+description: 设计或重组模块、接口、分层或包装层（“解耦”、“分层”）时使用——你 MUST 构建接口小而完整、承载实质行为的深模块，不保留透传层或单一实现的抽象
 ---
 
 # 设计深模块

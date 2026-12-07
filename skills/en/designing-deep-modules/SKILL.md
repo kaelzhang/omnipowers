@@ -1,6 +1,6 @@
 ---
 name: designing-deep-modules
-description: Use when designing or restructuring a module, interface, service, wrapper, layer, or API surface — decoupling or layering it ("解耦", "分层"), placing a seam, or adding an abstraction "for testability" or "to keep it clean" — you MUST make every module deep, substantial behavior behind a small fully-specified interface, with no pass-throughs and no single-implementation abstractions
+description: Use when designing or reshaping modules, interfaces, layers, or wrappers ("解耦", "分层") — you MUST build deep modules with small complete interfaces, zero pass-throughs, and no single-implementation abstractions
 ---
 
 # Designing Deep Modules

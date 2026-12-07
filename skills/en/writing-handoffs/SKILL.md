@@ -77,7 +77,7 @@ Before writing the file → you MUST scan the material for secrets, credentials,
 ## Location
 
 - Handoff location — the `work-state` location resolved per `using-omnipowers`, with fallback `.omnipowers/handoffs/YYYY-MM-DD-<purpose>.md`, where `<purpose>` is a short kebab-case slug.
-- Handoff in an isolated workspace — a handoff written after the return to mainline governed by `using-git-worktrees`.
+- Work is still in flight inside an isolated worktree → you MUST record the active worktree path and branch name in the handoff rather than merging unfinished work first.
 - The host already keeps live work-state documents → you MUST update them and write the handoff as a pointer to them: the current state, blockers, and next action stated once, in the host's documents, and referenced here.
 - After writing the handoff → you MUST report the file's path to the user.
 

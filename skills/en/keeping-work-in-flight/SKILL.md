@@ -1,6 +1,6 @@
 ---
 name: keeping-work-in-flight
-description: Use once per session, the first time you start a long-running command, background job, or subagent, or a task returns, or when asked to work in parallel ("并行工作"); it then governs every return and round end — you MUST launch work in the form the host tracks so its completion wakes you, never a backgrounded process you poll, and MUST count what is still running before reading any report
+description: Use when launching background jobs or subagents, handling task returns, or running parallel work ("并行工作") — you MUST use host-tracked dispatches whose completion wakes you and count running work before reading reports
 ---
 
 # Keeping Work In Flight
@@ -22,7 +22,7 @@ An agent, subagent, or background task returns, or a round is about to end → y
 3. Dispatch one tracked call per idle scope.
 4. Read the reports, judge, and write.
 
-Nothing is queued → before calling the round finished, you MUST check whether what you are about to do next splits into pieces that could run at once.
+Nothing is queued and further work remains → before calling the round finished, you MUST check whether what you are about to do next splits into pieces that could run at once; when the task is complete, proceed directly to wrap-up.
 
 Independence test — `@fanning-out.md`, applicable when checking whether the next work splits into concurrent pieces.
 
