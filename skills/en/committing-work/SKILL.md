@@ -17,7 +17,7 @@ EVERY COMMIT IS ONE COHERENT VERIFIED CHANGE, STAGED AND COMMITTED BY EXPLICIT P
 
 - Multi-step implementation or debugging is still in flight → you MUST NOT create intermediate micro-commits after every small edit.
 - A coherent milestone is complete and verified, or the user asks to commit → you MUST form the commit under this skill, yielding to the host's declared `vcs` policy when present.
-- Unless the user explicitly asks to push, the host's declared `vcs` policy requires pushing, or `finishing-a-development-branch` pushes a feature branch to open a PR under a declared host PR workflow → you MUST NOT run `git push`, and you MUST keep commits local and report the local commits.
+- Unless the user explicitly asks to push, or `managed-mode` is not active and either the host's declared `vcs` policy requires pushing or `finishing-a-development-branch` pushes a feature branch to open a PR under a declared host PR workflow → you MUST NOT run `git push`, and you MUST keep commits local and report the local commits.
 
 ## 1. Coherent Unit & Explicit Staging
 

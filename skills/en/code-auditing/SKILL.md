@@ -22,7 +22,7 @@ Audit report — a `records` artifact resolved per `using-omnipowers` with fallb
 ## When to Use
 
 - Intermediate subtasks, per-module commits in an unfinished plan, or entering a refactor → you MUST NOT run an automatic audit.
-- A milestone branch is ready to merge, open a pull request, or release, or the user explicitly asks for a review or audit → you MUST run this skill once on the integrated milestone state.
+- A milestone branch is ready to merge, open a pull request, or release, or the user explicitly asks for a review or audit → you MUST run this skill once on the completed milestone state before integration.
 - Claiming code was reviewed → you MUST NOT make that claim without inspecting real code and citing `file:line` evidence for every finding.
 
 ## 1. Route and Scope

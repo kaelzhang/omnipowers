@@ -50,7 +50,7 @@ No signal matches → <read the smallest plausible document, or ask>.
 - Deduplicating across documents in a set → each rule MUST have one authoritative source, except that a document designed to be loaded alone MUST retain everything needed to apply it safely (with the entrypoint naming which copy is authoritative).
 - Adding, removing, splitting, renaming, or re-scoping a document → you MUST update the set's entrypoint (or the doc-framework navigation manifest) and resolve any redundancy introduced or exposed in neighbouring files in the same change.
 - The entrypoint lies outside your write authority in the host project → you MAY land the document change without updating the entrypoint ONLY under this condition.
-- Using this write-authority exception → you MUST state in your reply the entrypoint's exact path, the exact row or line needed, and obtain explicit user direction before treating the change as done.
+- Using this write-authority exception → you MUST state in your reply the entrypoint's exact path, the exact row or line needed, and obtain explicit user direction under `confirming-with-the-user` before treating the change as done.
 - The repository Markdown set you are about to change has no entrypoint, has multiple entrypoints, or has an entrypoint out of sync with disk → read `@repairing-a-doc-set.md` and apply it.
 - Discovering redundancy, dead paths, or structural defects outside your assigned scope → you MUST report the exact path and defect in your reply and MUST NOT restructure out-of-scope files or host `standards` documents unprompted.
 - A document describes a specific directory or module and the host does not centralize docs → the document SHOULD live in that directory.

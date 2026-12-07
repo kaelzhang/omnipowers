@@ -3,6 +3,7 @@
 # Catches bare colons in unquoted descriptions, unclosed/unescaped quotes,
 # garbage non-key:value lines, empty descriptions, and directory-name mismatches.
 set -uo pipefail
+unset CDPATH
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 echo "== frontmatter =="
 fail=0; ran=0
@@ -147,4 +148,4 @@ for md in "$DIR"/skills/*/*/SKILL.md; do
 done
 
 echo "  → checked=$ran failed=$fail"
-[ "$fail" = 0 ] || exit 1
+[ "$ran" -gt 0 ] && [ "$fail" = 0 ] || exit 1

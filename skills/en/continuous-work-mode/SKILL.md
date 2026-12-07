@@ -27,7 +27,7 @@ Sentinel — `<project-root>/.omnipowers/continuous-mode`, whose presence arms t
 ```text
 goal=<one line: what this mode delivers>
 base=<commit SHA the mode starts from>
-require_push=1                               # optional: set only when user or host vcs requires pushing
+require_push=1                               # optional: set only when user requires pushing, or host vcs requires pushing outside managed-mode
 deadline=<YYYY-MM-DDTHH:MMZ>                 # optional: ISO-8601 UTC deadline
 defects=<path to a checklist file>           # optional, repeatable
 repo=<path to another repo to watch>         # optional, repeatable

@@ -2,6 +2,7 @@
 # Installer tests — run in an isolated temp HOME; free, touches nothing real.
 set -uo pipefail
 source "$(dirname "$0")/test-helpers.sh"
+unset OMNIPOWERS_TARGETS OMNIPOWERS_LOCALE FORCE TARGETS TARGET LOCALE
 
 echo "== install-skills =="
 TMP_HOME="$(mktemp -d)"
@@ -41,12 +42,12 @@ assert_contains "$out_st" "Antigravity[[:space:]]+→" "status includes selected
 assert_not_contains "$out_st" "Claude Code[[:space:]]+→" "status omits unselected Claude Code target (I-7)"
 assert_not_contains "$out_st" "Codex[[:space:]]+→" "status omits unselected Codex target (I-7)"
 
-out_cli_st="$(HOME="$TMP_HOME" bash "$OMNIPOWERS_ROOT/scripts/install-skills.sh" status --targets codex)"
+out_cli_st="$(HOME="$TMP_HOME" bash "$OMNIPOWERS_ROOT/scripts/install-skills.sh" status --targets codex --locale en)"
 assert_contains "$out_cli_st" "Codex[[:space:]]+→" "status --targets codex shows Codex install state (I-7)"
 assert_not_contains "$out_cli_st" "Claude Code[[:space:]]+→" "status --targets codex hides Claude Code install state (I-7)"
 assert_not_contains "$out_cli_st" "Antigravity[[:space:]]+→" "status --targets codex hides Antigravity install state (I-7)"
 
-out_un="$(HOME="$TMP_HOME" bash "$OMNIPOWERS_ROOT/scripts/install-skills.sh" uninstall antigravity)"
+out_un="$(HOME="$TMP_HOME" bash "$OMNIPOWERS_ROOT/scripts/install-skills.sh" uninstall antigravity --locale en)"
 assert_contains "$out_un" "removed .*/\\.gemini/config/skills/brainstorming" "uninstall removes Antigravity symlinks"
 if [ ! -L "$TMP_HOME/.gemini/config/skills/brainstorming" ]; then
   ok "Antigravity symlink removed after uninstall"

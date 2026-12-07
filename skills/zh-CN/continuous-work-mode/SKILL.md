@@ -27,7 +27,7 @@ description: 仅在用户明确开启或结束连续工作模式时使用——�
 ```text
 goal=<一行：本模式交付什么>
 base=<模式开始时的提交 SHA>
-require_push=1                               # 可选：仅在用户或宿主 vcs 要求推送时设置
+require_push=1                               # 可选：仅在用户要求推送，或非 managed-mode 下宿主 vcs 要求推送时设置
 deadline=<YYYY-MM-DDTHH:MMZ>                 # 可选：ISO-8601 UTC 截止时间
 defects=<检查清单文件的路径>                 # 可选，可重复
 repo=<另一个待监控仓库的路径>               # 可选，可重复

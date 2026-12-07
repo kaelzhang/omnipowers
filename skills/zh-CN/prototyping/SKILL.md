@@ -16,7 +16,7 @@ description: 当用户要求制作 prototype、spike 或 mockup，用一次性�
 - 编写任何原型代码前 → 你 MUST 在原型入口文件顶部或相邻文件中，用一两句话写明设计问题。
 - 问题涉及状态、逻辑、状态转换、数据结构或 API 使用体验时 → 读 `@logic-prototype.md` 并照做。
 - 问题涉及 UI、布局或信息层级时 → 读 `@ui-prototype.md` 并照做。
-- 问题归属上述哪一分支尚不明确时 → 你 MUST 在构建前与用户确认具体要回答哪类问题。
+- 问题归属上述哪一分支尚不明确时 → 你 MUST 在构建前按 `confirming-with-the-user` 与用户确认具体要回答哪类问题。
 
 ## 原型纪律与交接规则
 

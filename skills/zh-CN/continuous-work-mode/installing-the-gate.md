@@ -26,7 +26,7 @@
 }
 ```
 
-- 在 Claude Code 中注册 `SubagentStop` 时 → 你 MAY 在 `SubagentStop` 上注册同一命令；`checkpoint.sh --gate` 仅在父会话 `Stop` 事件上认领会话属主，避免 subagent 退出抢占属主。
+- 在 Claude Code 中注册 `SubagentStop` 时 → 你 MAY 在 `SubagentStop` 上注册同一命令。
 
 ## Antigravity（`.agents/hooks.json`）
 

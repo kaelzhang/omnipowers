@@ -33,7 +33,7 @@ Artifact-location resolution — the first applicable entry below:
 4. Fallback location — the fallback path named by the skill (creating missing parent directories automatically).
 
 - Resolution selects entry 1 or 2, or writes an ephemeral workbench artifact (`work-state`, `scratch`, or `records` under `.omnipowers/`) → you MUST NOT ask the user to confirm the path.
-- Resolution selects entry 3 or 4 for a durable repository artifact (`design-docs` or `standards`) → you MUST confirm the path once with the user before the first write of that role in that project.
+- Resolution selects entry 3 or 4 for a durable repository artifact (`design-docs` or `standards`) → you MUST confirm the path once with the user under `confirming-with-the-user` before the first write of that role in that project.
 
 ## Output Language & Instruction Priority
 

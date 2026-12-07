@@ -181,12 +181,12 @@ out_dl_nopy_past="$(cd "$REPO/.agents" && PATH="$NO_PY_BIN" printf '{"conversati
   || bad "shell fallback failed on expired ISO-8601 deadline: $out_dl_nopy_past"
 
 rm -f "$REPO"/.omnipowers/continuous-gate*.last
-printf 'goal=crlf run\r\ndeadline=2099-01-01T00:00Z\r\n- [ ] crlf item\r\n' > "$REPO/.omnipowers/continuous-mode"
-out_nopy_crlf="$(cd "$REPO/.agents" && PATH="$NO_PY_BIN" printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | "$NO_PY_BIN/bash" ./hooks/checkpoint.sh --gate)"
-if printf '%s' "$out_nopy_crlf" | python3 -c 'import json, sys; d = json.loads(sys.stdin.read()); sys.exit(0 if d.get("decision") == "continue" and "unmet: crlf item" in d.get("reason", "") and "\r" not in d.get("reason", "") else 1)'; then
-  ok "shell fallback parses future ISO-8601 deadline, strips item CR, and outputs valid JSON (I-2)"
+printf 'goal=crlf \\path "quoted"\ttab\r\ndeadline=2099-01-01T00:00Z\r\n- [ ] crlf C:\\foo\\bar item\r\n' > "$REPO/.omnipowers/continuous-mode"
+out_nopy_crlf="$(cd "$REPO/.agents" && POSIXLY_CORRECT=1 PATH="$NO_PY_BIN" printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | "$NO_PY_BIN/bash" ./hooks/checkpoint.sh --gate)"
+if printf '%s' "$out_nopy_crlf" | python3 -c 'import json, sys; d = json.loads(sys.stdin.read()); r = d.get("reason", ""); sys.exit(0 if d.get("decision") == "continue" and "unmet: crlf C:\\foo\\bar item" in r and "\\path \"quoted\"\ttab" in r and "\r" not in r else 1)'; then
+  ok "shell fallback parses future ISO-8601 deadline, strips item CR, and escapes backslashes/quotes under POSIXLY_CORRECT awk"
 else
-  bad "shell fallback CRLF/future deadline produced invalid JSON: $out_nopy_crlf"
+  bad "shell fallback CRLF/backslash/future deadline produced invalid JSON: $out_nopy_crlf"
 fi
 rm -f "$REPO"/.omnipowers/continuous-gate*.last
 

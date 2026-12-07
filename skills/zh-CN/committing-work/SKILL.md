@@ -17,7 +17,7 @@ description: 在暂存或提交更改（“commit”、“git commit”、“提
 
 - 多步实现或调试仍在进行中时 → 你 MUST NOT 在每次小幅编辑后创建中间碎片提交。
 - 一个完整自洽的里程碑已完成并验证，或用户要求提交时 → 你 MUST 按本技能组织提交；宿主声明了 `vcs` 策略时服从宿主策略。
-- 除非用户明确要求推送、宿主声明的 `vcs` 策略要求推送，或 `finishing-a-development-branch` 按宿主已声明的 PR 流程推送特性分支以创建 PR → 否则你 MUST NOT 运行 `git push`，且你 MUST 将提交保留在本地并报告本地提交。
+- 除非用户明确要求推送，或在 `managed-mode` 未开启的前提下宿主声明的 `vcs` 策略要求推送、或 `finishing-a-development-branch` 按宿主已声明的 PR 流程推送特性分支以创建 PR → 否则你 MUST NOT 运行 `git push`，且你 MUST 将提交保留在本地并报告本地提交。
 
 ## 1. 完整提交单元与显式暂存
 

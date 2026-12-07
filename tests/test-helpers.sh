@@ -6,6 +6,7 @@
 # `run_claude` invokes a real agent headless and COSTS API budget — use it only in
 # tests gated behind --integration.
 set -uo pipefail
+unset CDPATH
 
 OMNIPOWERS_ROOT="${OMNIPOWERS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 PASS=0; FAIL=0

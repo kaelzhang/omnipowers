@@ -20,7 +20,7 @@ REPRODUCE IT RED — NAME THE ROOT CAUSE — ONLY THEN CHANGE PRODUCTION CODE
 
 ## 1. Reproduce Red
 
-- Reproducing the bug → you MUST reconstruct the triggering input and state through the host project's own test runner, MUST assert the exact expected behavior, and MUST NOT assert buggy behavior or call a test that passes on unfixed code a regression test.
+- Reproducing the bug → you MUST reconstruct the triggering input and state through the host project's own test runner (or through the failing build command for a build fault, or the feedback loop selected below when no test-runner seam exists), MUST assert the exact expected behavior, and MUST NOT assert buggy behavior or call a test that passes on unfixed code a regression test.
 - Outside Phase 5 batch convergence under `refactoring-architecture` → each reproducing test MUST cover one defect and MUST be named after the behavior it pins.
 - The fault is a performance regression → the reproducing check MUST measure against a captured baseline rather than reading logs.
 - No clean module-level seam exists without coupling to private internals → you MUST write the reproducing test at the nearest outer caller or integration boundary that exercises the path and MUST record the missing seam as follow-up.
@@ -45,7 +45,7 @@ REPRODUCE IT RED — NAME THE ROOT CAUSE — ONLY THEN CHANGE PRODUCTION CODE
 ## 4. Sweep & Harden
 
 - After the fix passes → you MUST search the codebase for every other site that shares this root cause, MUST report the exact searches run (or state that only one site exists), and MUST NOT claim `"no other sites"` without running those searches.
-- Another site shares the defect → you MUST fix it in this change under test coverage (or make a latent site safe or record it in host follow-up work), without restarting the investigation cycle per site.
+- Another site shares the defect → when `managed-mode` is active and the site lies outside the active goal, you MUST leave it untouched and record it under `managed-mode`; otherwise you MUST fix it in this change under test coverage (or make a latent site safe or record it in host follow-up work), without restarting the investigation cycle per site.
 - Covering multiple swept sites → one regression test MAY cover several sites.
 - Tests are green → you SHOULD add tests for adjacent boundary, null, empty, or concurrent cases of the same defect.
 - Tests are green and an invalid value crossed multiple layers or the bug recurred → multi-layer defensive validation, assertions, or lint guards MAY follow as a separate change.

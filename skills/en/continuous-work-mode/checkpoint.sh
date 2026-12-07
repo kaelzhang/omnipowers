@@ -25,6 +25,7 @@
 # .omnipowers/continuous-gate*.last (see installing-the-gate.md).
 
 set -uo pipefail
+unset CDPATH
 
 MODE=report
 [ "${1:-}" = "--gate" ] && MODE=gate
@@ -534,8 +535,21 @@ if [ "$GATE_PROTO" = antigravity ]; then
   if command -v python3 >/dev/null 2>&1; then
     python3 -c 'import json, sys; print(json.dumps({"decision": "continue", "reason": sys.argv[1]}))' "$REASON"
   else
-    escaped=$(printf '%s' "$REASON" | awk '{gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); gsub(/\r/,"\\r"); gsub(/\t/,"\\t"); printf "%s\\n", $0}')
-    printf '{"decision":"continue","reason":"%s"}\n' "${escaped%\\n}"
+    escaped=$(printf '%s\n' "$REASON" | awk '
+      {
+        if (NR > 1) printf "\\n"
+        for (i = 1; i <= length($0); i++) {
+          c = substr($0, i, 1)
+          if (c == "\\")      printf "\\\\"
+          else if (c == "\"") printf "\\\""
+          else if (c == "\r") printf "\\r"
+          else if (c == "\t") printf "\\t"
+          else if (c == "\b") printf "\\b"
+          else if (c == "\f") printf "\\f"
+          else                printf "%s", c
+        }
+      }')
+    printf '{"decision":"continue","reason":"%s"}\n' "$escaped"
   fi
   exit 0
 fi

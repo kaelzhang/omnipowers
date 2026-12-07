@@ -3,6 +3,7 @@
 # tests that invoke a real agent (COSTS API).
 #   run-skill-tests.sh [--integration] [--test test-<name>.sh]
 set -uo pipefail
+unset CDPATH
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 export OMNIPOWERS_ROOT; OMNIPOWERS_ROOT="$(cd "$DIR/.." && pwd)"

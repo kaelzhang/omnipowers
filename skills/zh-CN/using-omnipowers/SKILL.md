@@ -33,7 +33,7 @@ description: 在对话开始时使用一次——确定 omnipowers 技能的路�
 4. 回退位置 — 技能指定的回退路径（父目录缺失时自动创建）。
 
 - 解析选中第 1 或第 2 项，或写入位于 `.omnipowers/` 工作台内的过程/临时产物（`work-state`、`scratch`、`records`）时 → 你 MUST NOT 向用户请求确认路径。
-- 持久入库产物（`design-docs` 或 `standards`）解析落入第 3 或第 4 项时 → 在当前项目首次写入这一角色前，你 MUST 向用户确认一次路径。
+- 持久入库产物（`design-docs` 或 `standards`）解析落入第 3 或第 4 项时 → 在当前项目首次写入这一角色前，你 MUST 按 `confirming-with-the-user` 向用户确认一次路径。
 
 ## 输出语言与指令优先级
 

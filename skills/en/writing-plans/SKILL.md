@@ -67,7 +67,7 @@ Writing a plan file → it MUST use this structure:
 ## Executing a Written Plan
 
 - Starting execution of a plan not written in the current session → you MUST read it once for contradictions or broken codebase assumptions, and confirm any substantive conflict under `confirming-with-the-user` before editing code.
-- Independent tasks (`Blocked by: none`) own disjoint file sets and the host provides subagents → you SHOULD dispatch them in parallel under `keeping-work-in-flight`.
+- Independent tasks (`Blocked by: none`) own disjoint file sets and the host provides subagents → you MUST dispatch them in parallel under `keeping-work-in-flight`.
 - Tasks are coupled or no subagents are available → you MUST implement them in continuous batches in the current session without stopping for unrequested progress check-ins.
 - Implementing tasks within the agreed contracts → you MAY coalesce adjacent mechanical edits before running verification.
 - Executing tasks → you MUST use scoped module checks during iteration and defer full-suite regression, code review, and commits to coherent milestone completion.

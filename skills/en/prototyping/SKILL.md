@@ -16,7 +16,7 @@ Verdict — the user's observation from driving the prototype, delivered only by
 - Before writing any prototype code → you MUST write the design question in one or two sentences at the top of the prototype's entry file or in an adjacent file.
 - The question concerns state, logic, transitions, data shape, or API feel → read `@logic-prototype.md` and apply it.
 - The question concerns UI, layout, or information hierarchy → read `@ui-prototype.md` and apply it.
-- The question leaves ambiguous which branch above applies → you MUST confirm with the user which question is being asked before building.
+- The question leaves ambiguous which branch above applies → you MUST confirm with the user under `confirming-with-the-user` which question is being asked before building.
 
 ## Hygiene & Handover Rules
 

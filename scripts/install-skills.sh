@@ -24,6 +24,7 @@
 #             Never deletes a real file/directory.
 
 set -euo pipefail
+unset CDPATH
 
 REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
 SKILLS_ROOT="$REPO/skills"

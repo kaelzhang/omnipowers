@@ -855,4 +855,21 @@ PY
 rc_p3=$?
 [ "$rc_p3" = 0 ] && ok "style_gate_zh YAML # comments and compliance non-error 'rate limit' text handled accurately" || bad "Pass-3 Python regression checks failed ($rc_p3)"
 
+# Pass-5 regressions: CDPATH isolation, 0-file frontmatter false-green rejection, and OMNIPOWERS_* env isolation
+(cd "$OMNIPOWERS_ROOT/tests" && CDPATH=. bash ./test-frontmatter.sh >/dev/null 2>&1) \
+  && ok "test-frontmatter.sh succeeds when CDPATH=. is exported" \
+  || bad "test-frontmatter.sh failed under CDPATH=."
+
+EMPTY_FM_ROOT="$TMP_DIR/empty_fm_repo"
+mkdir -p "$EMPTY_FM_ROOT/tests" "$EMPTY_FM_ROOT/skills"
+cp "$OMNIPOWERS_ROOT/tests/test-frontmatter.sh" "$EMPTY_FM_ROOT/tests/test-frontmatter.sh"
+bash "$EMPTY_FM_ROOT/tests/test-frontmatter.sh" >/dev/null 2>&1
+[ "$?" != 0 ] \
+  && ok "test-frontmatter.sh exits non-zero when 0 SKILL.md files match" \
+  || bad "test-frontmatter.sh falsely exited 0 with checked=0"
+
+(cd "$OMNIPOWERS_ROOT" && CDPATH=. OMNIPOWERS_TARGETS=claude OMNIPOWERS_LOCALE=bogus FORCE=1 TARGETS=claude LOCALE=bogus bash ./tests/test-install-skills.sh >/dev/null 2>&1) \
+  && ok "test-install-skills.sh isolates caller CDPATH and OMNIPOWERS_* / TARGETS / LOCALE env vars" \
+  || bad "test-install-skills.sh leaked caller env vars or CDPATH"
+
 summary

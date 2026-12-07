@@ -22,7 +22,7 @@ description: 仅在用户明确开启或结束托管模式时使用——“进�
 ```text
 start=<进入时 `date -u +%Y-%m-%dT%H:%MZ` 的输出>
 deadline=<start 加上用户说明的时长；未说明时加 10 小时>
-record=<裁定记录的路径>
+record=<裁定记录解析后的目标路径>
 ```
 
 - 进入模式时 → 你 MUST 写入 `.omnipowers/managed-mode`，并 MUST 为用户陈述的目标（未陈述时为当前进行中的工作）启用 `continuous-work-mode`（将同一 `deadline=` 写入哨兵文件）。
@@ -39,7 +39,7 @@ record=<裁定记录的路径>
 
 ## 裁定记录
 
-裁定记录 — 按 `using-omnipowers` 解析的 `design-docs` 产物（回退路径为 `docs/design/YYYY-MM-DD-managed-rulings.md`），每项裁定、推迟的操作或建议新目标各占一条：
+裁定记录 — 按 `using-omnipowers` 解析的 `design-docs` 产物（回退路径为 `docs/design/YYYY-MM-DD-managed-rulings.md`），在记录首条裁定、推迟的操作或建议新目标时创建：
 
 ```markdown
 ## M<n> — <原本要问用户的问题>
@@ -51,12 +51,13 @@ record=<裁定记录的路径>
 - 回退：<用户否决时如何撤回>
 ```
 
-- 作出裁定时 → 你 MUST 先写下对应条目再付诸实施，并在落地后将实际触及的路径与符号更新到 `范围：` 字段。
+- 作出裁定、推迟操作或记录建议新目标时 → 你 MUST 先写下对应条目再付诸实施，并在落地后将实际触及的路径与符号更新到 `范围：` 字段。
+- 托管模式结束时零裁定、零推迟操作且零建议新目标 → 你 MUST NOT 创建裁定记录文件，并 MUST 在退出回复中内联说明本次无裁定记录项。
 
 ## 退出与回放
 
 - 已过 `deadline=` 截止时间时 → 你 MUST 完成并提交手头这一步，不再启动新工作并退出；用户结束模式或 `continuous-work-mode` 因交付而停用时 → 你 MUST 立即退出。
-- 退出时 → 你 MUST 停用 `continuous-work-mode`、删除 `.omnipowers/managed-mode`，并在单张汇总表中一次性呈现全部记录条目、实际改动范围与每项的撤回代价，供用户整批确认或点名要撤回的编号。
+- 退出时 → 你 MUST 停用 `continuous-work-mode`、删除 `.omnipowers/managed-mode`，并在单张汇总表中一次性呈现全部记录条目、实际改动范围与每项的撤回代价（无记录条目时输出一行零裁定说明），供用户整批确认或点名要撤回的编号。
 - 用户否决某项已记录的选择时 → 你 MUST 干净地撤回这项裁定对应的代码与配置改动（使用定向编辑，或仅在改动独占单次提交时使用 `git revert`），按用户的选择实现并重新验证。
 
 ## 危险信号 — 停下

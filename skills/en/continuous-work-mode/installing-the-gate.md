@@ -26,7 +26,7 @@
 }
 ```
 
-- Registering `SubagentStop` in Claude Code → you MAY register the same command on `SubagentStop`; `checkpoint.sh --gate` claims session ownership only on parent `Stop` events so subagent exits do not hijack ownership.
+- Registering `SubagentStop` in Claude Code → you MAY register the same command on `SubagentStop`.
 
 ## Antigravity (`.agents/hooks.json`)
 

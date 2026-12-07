@@ -22,7 +22,7 @@ Managed state — `<project-root>/.omnipowers/managed-mode`, whose presence keep
 ```text
 start=<output of `date -u +%Y-%m-%dT%H:%MZ` at entry>
 deadline=<start plus user-stated duration, else plus 10 hours>
-record=<path to the ruling record>
+record=<resolved target path for the ruling record>
 ```
 
 - Entering the mode → you MUST write `.omnipowers/managed-mode` and MUST arm `continuous-work-mode` (passing the same `deadline=` into its sentinel) for the user's stated goal, or for the active task when none was stated.
@@ -39,7 +39,7 @@ Ruling — any decision `confirming-with-the-user` assigns to the user.
 
 ## The Ruling Record
 
-Ruling record — a `design-docs` artifact resolved per `using-omnipowers` (fallback `docs/design/YYYY-MM-DD-managed-rulings.md`), containing one entry per ruling, deferred action, or proposed goal:
+Ruling record — a `design-docs` artifact resolved per `using-omnipowers` (fallback `docs/design/YYYY-MM-DD-managed-rulings.md`), created when the first ruling, deferred action, or proposed goal is recorded:
 
 ```markdown
 ## M<n> — <the question the user would have been asked>
@@ -51,12 +51,13 @@ Ruling record — a `design-docs` artifact resolved per `using-omnipowers` (fall
 - undo: <how to reverse it if the user rejects it>
 ```
 
-- Deciding a ruling → you MUST write its entry before acting on it, and update `scope:` with the touched paths and symbols once applied.
+- Deciding a ruling, deferring an action, or recording a proposed goal → you MUST write its entry before acting on it, and update `scope:` with the touched paths and symbols once applied.
+- Managed mode ends with zero rulings, deferred actions, or proposed goals → you MUST NOT create a ruling record file, and MUST state inline on exit that zero rulings were recorded.
 
 ## Exiting & Replay
 
 - `deadline=` has passed → you MUST finish and commit the step in hand, start no new work, and exit; the user ends the mode or `continuous-work-mode` disarms on delivery → you MUST exit immediately.
-- Exiting → you MUST disarm `continuous-work-mode`, delete `.omnipowers/managed-mode`, and present all recorded entries in one consolidated summary table showing what changed and what reversing each item costs so the user can approve the batch or name IDs to reverse.
+- Exiting → you MUST disarm `continuous-work-mode`, delete `.omnipowers/managed-mode`, and present all recorded entries in one consolidated summary table showing what changed and what reversing each item costs (or the one-line zero-entry statement when none were recorded) for the user to approve the batch or name IDs to reverse.
 - The user rejects a recorded choice → you MUST reverse that ruling's code and config changes cleanly (using targeted edits, or `git revert` only when isolated in its own commit), implement the user's choice, and re-verify.
 
 ## Red Flags — STOP

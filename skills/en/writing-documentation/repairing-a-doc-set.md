@@ -4,7 +4,7 @@
 
 ## 1. Get the repair in scope first
 
-- Before restructuring a set with no entrypoint, multiple entrypoints, or an entrypoint that no longer matches what is on disk → you MUST tell the user what you found (the set, the specific defect, and what the repair touches) and get their agreement.
+- Before restructuring a set with no entrypoint, multiple entrypoints, or an entrypoint that no longer matches what is on disk → you MUST report what you found (the set, the specific defect, and what the repair touches) and obtain agreement under `confirming-with-the-user`.
 
 ## 2. Inspect scope across the set
 
