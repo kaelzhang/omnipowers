@@ -28,6 +28,7 @@ fi
 fail=0; ran=0
 for t in "$DIR"/test-*.sh; do
   [ -e "$t" ] || continue
+  [ "$(basename "$t")" = "test-helpers.sh" ] && continue
   [ -n "$only" ] && [ "$(basename "$t")" != "$only" ] && continue
   ran=$((ran + 1))
   bash "$t" || fail=1

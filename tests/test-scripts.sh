@@ -811,4 +811,34 @@ ref_logged="$(cat "$REF_LOG")"
   || bad "compliance.py --baseline prev.md exited $rc_base_ok"
 assert_not_contains "$ref_logged" "triggers\\.json|compliance\\.json|prev\\.md" "compliance.py --baseline prev.md does not copy sibling directory files (C-2)"
 
+# 7. Pass-3 regression checks: test-helpers.sh skipped as standalone --test, trailing YAML # comment in style_gate_zh, and non-error "rate limit"/"delimiter" text
+bash "$OMNIPOWERS_ROOT/tests/run-skill-tests.sh" --test test-helpers.sh >/dev/null 2>&1
+rc_helpers=$?
+[ "$rc_helpers" = 2 ] && ok "run-skill-tests.sh skips test-helpers.sh and exits 2 when targeted" || bad "run-skill-tests.sh --test test-helpers.sh exited $rc_helpers"
+
+python3 - "$OMNIPOWERS_ROOT" "$TMP_DIR" <<'PY'
+import os, sys
+root, tmp = sys.argv[1], sys.argv[2]
+sys.path.insert(0, os.path.join(root, "tests"))
+sys.path.insert(0, os.path.join(root, "scripts"))
+import style_gate_zh, compliance
+
+p_bad = os.path.join(tmp, "zh_comment_modal.md")
+open(p_bad, "w", encoding="utf-8").write('---\nname: x\ndescription: "当用户要求时使用——你必须执行" # trailing comment\n---\n\n> 本文中全大写的规范关键词 MUST、MUST NOT、REQUIRED、SHALL、SHALL NOT、SHOULD、SHOULD NOT、RECOMMENDED、MAY、OPTIONAL 按 BCP 14（RFC 2119、RFC 8174）解释，且仅在全大写时具有规范含义。\n')
+assert any(w == "必须" for _, w, _ in style_gate_zh.scan(style_gate_zh.pathlib.Path(p_bad))), "quoted description with # comment must still catch modal"
+
+p_good = os.path.join(tmp, "zh_comment_clean.md")
+open(p_good, "w", encoding="utf-8").write('---\nname: x\ndescription: 仅在用户要求时使用——你 MUST 执行 # 这里可以注释\n---\n\n> 本文中全大写的规范关键词 MUST、MUST NOT、REQUIRED、SHALL、SHALL NOT、SHOULD、SHOULD NOT、RECOMMENDED、MAY、OPTIONAL 按 BCP 14（RFC 2119、RFC 8174）解释，且仅在全大写时具有规范含义。\n')
+assert style_gate_zh.scan(style_gate_zh.pathlib.Path(p_good)) == [], "YAML comment modal must not false-flag clean description"
+
+stream_ok = '\n'.join([
+    '{"type":"assistant","message":{"content":[{"type":"text","text":"Checking rate limiter delimiter."}]}}',
+    '{"type":"result","is_error":false,"result":"Fixed the rate limit and delimiter handling."}'
+])
+tr, ok_flag = compliance._parse_trace_stream(stream_ok)
+assert ok_flag is True and "Fixed the rate limit" in tr, "ordinary 'rate limit' / 'delimiter' result text must not be discarded as quota error"
+PY
+rc_p3=$?
+[ "$rc_p3" = 0 ] && ok "style_gate_zh YAML # comments and compliance non-error 'rate limit' text handled accurately" || bad "Pass-3 Python regression checks failed ($rc_p3)"
+
 summary

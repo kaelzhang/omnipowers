@@ -73,7 +73,11 @@ def _claude(prompt: str, cwd: str, timeout: int, model: str = "") -> Tuple[str, 
     if data.get("is_error") or data.get("api_error_status"):
         return "", False
     text = str(data.get("result", ""))
-    if not text.strip() or re.search(r"usage limit|rate limit", text[:300], re.I):
+    if not text.strip() or re.search(
+        r"claude ai usage limit reached|you(?:'ve| have) hit your limit|spending limit reached",
+        text[:200],
+        re.I,
+    ):
         return "", False
     return text, True
 
@@ -151,7 +155,11 @@ def _parse_trace_stream(stdout_text: str) -> Tuple[str, bool]:
             if e.get("is_error") or e.get("api_error_status"):
                 return "", False
             final = str(e.get("result", ""))
-    if not final.strip() or re.search(r"usage limit|rate limit", final[:300], re.I):
+    if not final.strip() or re.search(
+        r"claude ai usage limit reached|you(?:'ve| have) hit your limit|spending limit reached",
+        final[:200],
+        re.I,
+    ):
         return "", False
     trace = "\n".join(f"{i+1}. {s}" for i, s in enumerate(steps))
     return f"{ACTIONS_HEADER}{trace}{FINAL_ANSWER_HEADER}{final}", True

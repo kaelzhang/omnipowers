@@ -380,8 +380,9 @@ def _run_one_trigger(query: str, description: str, skill_name: str, timeout: int
                     if _event_triggers_skill(e, accept_names):
                         return True
                 elif etype == "result":
+                    res_text = str(e.get("result", ""))
                     if e.get("is_error") or e.get("api_error_status") or \
-                       "limit" in str(e.get("result", "")).lower()[:200]:
+                       re.search(r"claude ai usage limit reached|you(?:'ve| have) hit your limit|spending limit reached", res_text[:200], re.I):
                         return None
             if timed_out or _t.time() > deadline:
                 return None
@@ -556,6 +557,8 @@ def preflight_cli(model: str = "") -> tuple[bool, str]:
         try:
             e = json.loads(line)
         except Exception:
+            continue
+        if not isinstance(e, dict):
             continue
         if e.get("type") == "result":
             if e.get("is_error") or e.get("api_error_status"):

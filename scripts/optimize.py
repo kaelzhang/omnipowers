@@ -681,8 +681,8 @@ def cmd_run(args) -> int:
                       'reviewed (set "reviewed": true after inspecting it)', file=sys.stderr)
                 if not args.dry:
                     idx.pop(key, None)
-                rows.append({"skill": name, "source": "eval:refused", "tasks": 0, "baseline": None,
-                             "candidate": None, "gate": "refused", "accepted": False, "staging": ""})
+                rows.append({"skill": name, "locale": locale, "source": "eval:refused", "tasks": 0,
+                             "baseline": None, "candidate": None, "gate": "refused", "accepted": False, "staging": ""})
                 continue
         else:
             source = "mined"
@@ -701,8 +701,8 @@ def cmd_run(args) -> int:
             if not seed_tasks:
                 if not args.dry:
                     idx.pop(key, None)
-                rows.append({"skill": name, "source": "mined:0", "tasks": 0, "baseline": None,
-                             "candidate": None, "gate": "", "accepted": False, "staging": ""})
+                rows.append({"skill": name, "locale": locale, "source": "mined:0", "tasks": 0,
+                             "baseline": None, "candidate": None, "gate": "", "accepted": False, "staging": ""})
                 continue
 
         outcome = run_sleep_cycle(scfg, seed_tasks=seed_tasks, dry_run=bool(args.dry))

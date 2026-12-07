@@ -25,15 +25,13 @@ WRAP_TAIL = r"(?:" + CJK + r"|[，、])"
 
 def _unwrap_yaml_scalar(val: str) -> str:
     val = val.strip()
-    if len(val) >= 2 and val[0] == '"' and val[-1] == '"':
-        inner = val[1:-1]
-        if re.search(r'(?<!\\)"', inner) is None:
-            return inner.replace('\\"', '"').replace("\\\\", "\\")
-    if len(val) >= 2 and val[0] == "'" and val[-1] == "'":
-        inner = val[1:-1]
-        if re.search(r"(?<!')'(?!')", inner) is None:
-            return inner.replace("''", "'")
-    return val
+    m_dq = re.match(r'^"((?:\\.|[^"\\])*)"\s*(?:#.*)?$', val)
+    if m_dq:
+        return m_dq.group(1).replace('\\"', '"').replace("\\\\", "\\")
+    m_sq = re.match(r"^'((?:''|[^'])*)'\s*(?:#.*)?$", val)
+    if m_sq:
+        return m_sq.group(1).replace("''", "'")
+    return re.sub(r"\s+#.*$", "", val).strip()
 
 
 def targets(argv):

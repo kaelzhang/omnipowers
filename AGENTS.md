@@ -78,7 +78,7 @@ A skill states rules. Every sentence in a skill MUST be exactly one of:
 2. **A definition** a rule depends on — `<term> — <meaning>`, stated once.
 3. **A template** the reader reproduces exactly.
 
-Headings, the BCP 14 note, red-flag tables of `<thought> | <command>`, and conditional pointers of the form `<condition> → read \`@<file>\` and apply it` are structure, not sentences. A conditional pointer MUST keep that form and wrap `@<file>` in backticks.
+Headings, the BCP 14 note, red-flag tables of `<thought> | <command>`, and conditional pointers of the form `<condition> → read \`@<file>\` and apply it` (or `run \`@<script>\`` for an executable script) are structure, not sentences. A conditional pointer MUST keep that form and wrap `@<file>` in backticks.
 
 - Every other sentence MUST be deleted: why a rule exists, what follows from breaking it, how it was found, examples, scenarios, emphasis, restatement.
 - A condition MUST be checkable: a number, a named event, or a named state. "Large", "a few", "genuinely", "where appropriate" MUST NOT appear in a condition.

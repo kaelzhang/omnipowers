@@ -386,8 +386,8 @@ for repo in "${REPOS[@]}"; do
         referenced=1
       elif [[ "$f" == *.go ]] && [ -f "$repo/$f" ]; then
         d=$(dirname "$f")
-        go_scope=("*.go")
-        [ "$d" != "." ] && go_scope=("${d}/*.go")
+        go_scope=(":(glob)*.go")
+        [ "$d" != "." ] && go_scope=(":(glob)${d}/*.go")
         while IFS= read -r gsym; do
           [ ${#gsym} -ge 4 ] || continue
           case "$gsym" in main|init) continue ;; esac
@@ -493,9 +493,17 @@ if [ "$MODE" = report ]; then report; exit 0; fi
 
 state_payload="$(
   printf '%s\n' "${FINDINGS[@]}"
+  [ -f "$SENTINEL" ] && { git hash-object "$SENTINEL" 2>/dev/null || true; }
+  for d in ${DEFECTS[@]+"${DEFECTS[@]}"}; do
+    if [ -f "$WORK_ROOT/$d" ]; then git hash-object "$WORK_ROOT/$d" 2>/dev/null || true
+    elif [ -f "$ROOT/$d" ]; then git hash-object "$ROOT/$d" 2>/dev/null || true
+    elif [ -f "$d" ]; then git hash-object "$d" 2>/dev/null || true
+    fi
+  done
   for repo in "${REPOS[@]}"; do
     git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 || continue
     printf '== %s ==\n' "$repo"
+    git -C "$repo" rev-parse HEAD 2>/dev/null || true
     git -C "$repo" -c core.quotePath=false status --porcelain -uall 2>/dev/null \
       | awk -v exempt="$EXEMPT_STATUS_RE" '{
           xy = substr($0, 1, 2)

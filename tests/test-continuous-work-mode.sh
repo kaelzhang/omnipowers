@@ -276,4 +276,14 @@ zh_gate="$(cat "$OMNIPOWERS_ROOT/skills/zh-CN/continuous-work-mode/installing-th
 assert_contains "$en_gate" '\.agents/hooks\.json' "en installing-the-gate documents .agents/hooks.json"
 assert_contains "$zh_gate" '\.agents/hooks\.json' "zh-CN installing-the-gate documents .agents/hooks.json"
 
+# 16. block_once re-blocks when HEAD advances via a new commit while acceptance item stays open (Pass-3 I-1)
+rm -f "$REPO/.omnipowers/continuous-gate"*.last "$REPO/.omnipowers/continuous-mode.owner"
+printf 'goal=ship v2\n- [ ] finish v2\n' > "$REPO/.omnipowers/continuous-mode"
+out_c1="$(cd "$REPO" && printf '{"conversationId":"c-head","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+assert_contains "$out_c1" '"decision":[[:space:]]*"continue"' "stop #1 blocks on open item at commit 1"
+printf 'pub fn v2_step() {}\n' > "$REPO/src/v2.rs"
+git -C "$REPO" add src/v2.rs && git -C "$REPO" commit -qm "advance HEAD while item still open"
+out_c2="$(cd "$REPO" && printf '{"conversationId":"c-head","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+assert_contains "$out_c2" '"decision":[[:space:]]*"continue"' "stop #2 re-blocks after HEAD commit advances (not mistaken for unchanged state)"
+
 summary

@@ -40,8 +40,7 @@ repo=<path to another repo to watch>         # optional, repeatable
 ## Goal Discipline & Checkpoint Order
 
 - The mode is armed → you MUST NOT ask whether to continue, keep, pause, or end the mode; when the user changes the goal (or accepts a new goal you proposed under `confirming-with-the-user`), you MUST rewrite `goal=` and the acceptance list, and MUST NOT mutate the sentinel on an unanswered proposal or end a round solely to propose new scope while open items remain unblocked.
-- At a task return or before ending a round → read `@checkpoint.sh` and apply it.
-- Before reading returned reports in depth or writing your reply → you MUST run the checkpoint command first, then run the Dispatch Block of `keeping-work-in-flight` against open acceptance items and checkpoint findings while counting still-running work yourself.
+- At a task return or before ending a round, before reading returned reports in depth or writing your reply → you MUST run `@checkpoint.sh` (or the installed gate script in report mode) first, then run the Dispatch Block of `keeping-work-in-flight` against open acceptance items and checkpoint findings while counting still-running work yourself.
 
 ## Permitted Round Ends & Disarming
 
