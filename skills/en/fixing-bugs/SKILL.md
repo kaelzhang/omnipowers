@@ -1,6 +1,6 @@
 ---
 name: fixing-bugs
-description: Use when encountering or fixing any bug, crash, exception, test failure (including flaky/intermittent), regression, wrong output, build or performance problem, or other unexpected behavior — "修 bug", "回归测试", "排查" — you MUST reproduce it red and name the root cause before you change production code
+description: Use when fixing a bug, crash, test failure, regression, or build/performance fault ("修 bug", "回归测试", "排查") — you MUST reproduce it red and name the root cause before changing production code
 ---
 
 # Fixing Bugs
@@ -15,7 +15,7 @@ REPRODUCE IT RED — NAME THE ROOT CAUSE — ONLY THEN CHANGE PRODUCTION CODE
 
 - You MUST NOT modify production code until a test reproduces the bug and you have watched it fail for the bug's reason.
 - Before you can state the root cause → you MUST NOT propose or apply a fix.
-- The fix was written first → you MUST take it out of the working tree, reproduce the bug with a failing test against the unfixed code, then put the fix back and watch the test pass. You MUST NOT leave it in place, staged, or commented out while you write the test.
+- The fix was written first → you MUST stash or remove it from the working tree, reproduce the bug with a failing test against the unfixed code, then restore the fix and watch the test pass; you MUST NOT leave the fix active in the working tree while running the red test.
 - You MUST NOT write a test that passes against the buggy code and call it a regression test.
 
 ## When to Use
@@ -149,7 +149,7 @@ You MUST be able to check every box before calling the bug fixed:
 - [ ] Reproduced the bug with a test that failed first, the way the bug manifests
 - [ ] Located the root cause; fixed the cause, not the symptom
 - [ ] Made the minimal fix (no unrelated changes)
-- [ ] The reproducing test passes; the full suite passed once, after the last code change; output pristine
+- [ ] The reproducing test passes; affected-area tests passed after the last code change (full-suite regression runs at milestone integration); output pristine
 - [ ] No test was weakened, narrowed, skipped, or deleted to reach green
 - [ ] Probes removed and their removal verified; the change description names the root cause
 - [ ] The regression test remains in the suite

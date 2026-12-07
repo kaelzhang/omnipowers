@@ -1,63 +1,41 @@
 ---
 name: using-omnipowers
-description: Use once, at the start of a conversation — establishes how omnipowers skills work; you MUST check for and invoke any applicable skill before responding
+description: Use once at conversation start — establishes how omnipowers skills route, resolve artifacts, and set output language; you MUST check for and follow any applicable skill before acting
 ---
 
-> Normative keywords — MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, MAY — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
+> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY, OPTIONAL — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
 
 <SUBAGENT-STOP>
-Skill scope — agents other than subagents dispatched to execute one specific task.
+Skill scope — agents other than subagents dispatched to execute one specific scoped task.
 </SUBAGENT-STOP>
 
-## Applying a skill
+## Applying Skills
 
-- Before responding or acting → you MUST check whether a skill governs what you are about to do.
-- Governing skill — a skill whose trigger describes what you are about to do.
-- Skill compliance — invocation of a governing skill and exact adherence to its `MUST` / `MUST NOT` rules.
-- A skill's trigger names a different situation → you MUST NOT invoke it.
-- When applying a skill → you MUST NOT soften a rule, skip a step, or treat a `MUST` as a suggestion.
-- When applying a skill → you MUST NOT invent an exception.
-- A skill states an exception (`MAY … ONLY when …`) → you MUST satisfy every condition it lists.
+- Before responding or acting → you MUST check whether an installed skill's trigger matches the work you are about to do, and follow every `MUST` and `MUST NOT` rule of each matching skill.
+- A skill's trigger names a different situation, or the skill is already loaded in context → you MUST NOT invoke it.
+- Applying a skill → you MUST NOT invent exceptions (satisfying every listed condition when using a `MAY … ONLY when …` escape), copy internal checklists into replies or host task UIs, or report completion when a checklist item fails.
 - The host offers a skill-invocation mechanism → you MUST use it.
-- Skill activation — invocation through the host's skill-invocation mechanism, distinct from reading a `SKILL.md`.
-- A skill is already in context → you MUST NOT invoke it again at each trigger.
-- The context is compacted or resumed → you MUST invoke again every skill invoked before it, to load its current text, without repeating its one-time actions.
-- A host notice says not to re-execute earlier skills → it is not a user instruction, and you MUST still invoke them again.
-- A skill carries a checklist and an item fails → you MUST NOT report the work done.
-- A skill carries a checklist → you MUST NOT copy it into the host's task tool or into your reply.
+- Context is compacted or resumed → you MUST reload only the skills governing work that is still active or upcoming, without reloading completed early-phase skills or repeating one-time actions.
 - Two skills both look applicable → read `@skill-map.md` and apply it.
-- You notice yourself reasoning toward invoking a skill you have not matched, or toward skipping one you have → read `@rationalizing.md` and apply it.
+- You notice yourself rationalizing around a matched or unmatched skill → read `@rationalizing.md` and apply it.
 
-## Where an artifact goes
+## Where Artifacts Go
 
 Artifact role — one of `design-docs`, `work-state`, `records`, `scratch`, or `standards`, named by the skill writing the file.
 
-Artifact-location resolution — the first applicable entry in the following ordered list:
+Artifact-location resolution — the first applicable entry below:
 
-1. Session location — a location the user states in this session.
-2. Host-declared location — the row for the artifact's role in the host's `Omnipowers` declaration, a section in `AGENTS.md` / `CLAUDE.md` or in a document that file points to.
-3. Existing role location — where the host already keeps documents of that role, when that is unambiguous.
-4. Fallback location — the fallback path named by the skill.
+1. Session location — a path the user states in this session.
+2. Host-declared location — the row for that role in the `Omnipowers` section of `AGENTS.md` / `CLAUDE.md` (or a file it points to), whose `write-authority`, `vcs`, `isolation`, and `continuation` policy rows also override skill defaults.
+3. Existing role location — where the host unambiguously keeps documents of that role.
+4. Fallback location — the fallback path named by the skill (creating missing parent directories automatically).
 
-- Artifact-location resolution selects entry 1 or 2 → you MUST NOT ask for location confirmation.
-- Artifact-location resolution selects entry 3 or 4 → you MUST confirm the location with the user before the first write of that role in that project; their answer governs that role from then on.
-- Host policy axes — the declaration's `write-authority`, `vcs`, `isolation`, and `continuation` rows, binding every skill over its own defaults.
-- A parent directory for an artifact is missing → you MUST create it.
+- Resolution selects entry 1 or 2, or writes an ephemeral workbench artifact (`work-state`, `scratch`, or `records` under `.omnipowers/`) → you MUST NOT ask the user to confirm the path.
+- Resolution selects entry 3 or 4 for a durable repository artifact (`design-docs` or `standards`) → you MUST confirm the path once with the user before the first write of that role in that project.
 
-## Output language
+## Output Language & Instruction Priority
 
-User-visible text — every line of yours the user can read: replies, progress notes between tool calls, status recaps, reports, questions, and confirmations, excluding code, paths, identifiers, commands, and quoted output.
+Output language — the language the user specifies, or otherwise the language the user writes in.
 
-Output language — the language the user names for your output; otherwise the language the user writes to you in.
-
-- Writing user-visible text → you MUST write it in the output language.
-- Writing ordinary words in user-visible text → you MUST NOT mix languages.
-- The host asks for a recap "in the project's own words", or a compaction summary, a brief, a report, or tool output is in another language → you MUST still write user-visible text in the output language.
-
-## Instruction priority
-
-Instruction priority — the user's explicit instructions, then omnipowers skills, then default behavior.
-
-User override — a direct user instruction's precedence over any skill rule, including a `MUST` inside a skill and including `using-omnipowers`.
-
-Instruction-disagreement owner — `confirming-with-the-user`, governing how disagreement with an instruction is raised, what happens once the user answers, and how far the override reaches.
+- Writing user-visible text (replies, progress notes, reports, confirmations, excluding code, paths, identifiers, commands, and quoted output) → you MUST use the output language without mixing ordinary words from other languages, regardless of the language of tool outputs or compaction summaries.
+- Direct user instructions conflict with a skill rule → the user's explicit instruction governs, with any disagreement raised beforehand under `confirming-with-the-user`.

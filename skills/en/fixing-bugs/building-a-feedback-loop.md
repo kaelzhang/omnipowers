@@ -65,10 +65,6 @@ The failure is intermittent → you MUST NOT hypothesis-test against a rate too 
 
 The intermittent failure is a test waiting on an arbitrary delay → read `@condition-based-waiting.md` and apply it.
 
-## Minimise — every remaining element load-bearing
+## Minimise — keep load-bearing elements
 
-The loop goes red reliably → you MUST shrink the reproduction before starting ROOT CAUSE: remove inputs, data, config, steps, and code **one element at a time**, re-running the loop after each removal.
-
-Minimal reproduction — a reproduction for which removing any remaining element makes the failure disappear.
-
-The reproduction does not meet the minimal-reproduction criterion → you MUST NOT declare minimisation done.
+- The loop involves large or noisy inputs → you SHOULD shrink it directly or via bisection to the load-bearing elements before tracing the root cause.

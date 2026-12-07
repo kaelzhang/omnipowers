@@ -1,69 +1,43 @@
 ---
 name: verification-before-completion
-description: Use once per session, the first time you are about to claim work is complete, fixed, passing, or ready, or to commit, push, or open a PR, or when asked to verify or measure something yourself ("实测", "验证"); it then governs every later claim — you MUST run the verification and read its output before any success claim; evidence before assertions, always
+description: Use before claiming work is complete, fixed, passing, or ready, before committing or merging, or when asked to verify ("实测", "验证") — you MUST run the proving check on the current tree and inspect its exit code and summary before any success claim
 ---
 
 # Verification Before Completion
 
-> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, MAY — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
+> Normative keywords — MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED, MAY, OPTIONAL — are used as defined in BCP 14 (RFC 2119, RFC 8174), and only when capitalized.
 
-## The Iron Law
+## Iron Law
 
 ```
-NO COMPLETION CLAIM WITHOUT FRESH VERIFICATION EVIDENCE
+NO COMPLETION CLAIM WITHOUT FRESH VERIFICATION EVIDENCE ON THE CURRENT TREE
 ```
 
-- Verifying command not run in this session, or its output not read → MUST NOT state that the thing it would prove passes, is fixed, or is complete.
+- The proving command has not run on the current tree in this session → you MUST NOT claim or imply that the work passes, is fixed, or is complete.
 
-## The Gate
+## The Gate & Standing Evidence
 
-Gate event — about to state any status, express satisfaction, claim or imply success, completion, or correctness, commit, open a PR, mark a task done, or move to the next task.
+Standing evidence — a check that passed on the exact current Git tree or working files in this session, remaining valid until any file covered by that check changes.
 
-Standing evidence — a check that passed on this exact tree in this session, until a file it covered changes.
+- A skill or phase requests a check that already has standing evidence → you MUST reuse that standing evidence and MUST NOT re-run the command.
+- No standing evidence exists for the claim you are about to make → you MUST run the proving command to completion, match its scope to the claim (scoped checks for module iteration or commit coherence; full suite for milestone completion), and state the claim with the observed result.
 
-Gate event → MUST, in order:
+## Preserving Exit Codes Without Flooding Context
 
-1. **Identify** the command or check that would prove the claim.
-2. **Run** it to completion or reuse standing evidence; never cut a run short or use a remembered run. **Match** its scope to the claim: the smallest sufficient check for a commit's coherence, the suite for "tests pass".
-3. **Read** the full output: the exit code and the actual pass/fail counts.
-4. **Compare** the output to the claim:
-   - Output confirms the claim → state the claim WITH the evidence.
-   - Output does not confirm it → state the actual status with the evidence.
-
-- A skill or phase requests a check with standing evidence → MUST NOT re-run it for the asking.
-- Gate event → MUST NOT skip a step.
-
-## The Exit Code You Read Must Be the Command's
-
-- A command's result is needed → the command MUST NOT run inside a pipeline.
-- A command's result is needed → MUST redirect the command's own output to a file, read its own exit code, then read the file:
+- Running a verification command → you MUST NOT place the command on the left side of a shell pipe that masks its exit code; redirect its output to a log file and echo its real exit code:
 
 ```bash
-<command> > <file> 2>&1; echo "exit: $?"
+<command> > <log-file> 2>&1; echo "exit: $?"
 ```
 
-## What Each Claim Requires
+- Inspecting `<log-file>` when `exit: 0` → you MUST read only the pass/fail count or summary lines and MUST NOT dump multi-thousand-line passing logs into context.
+- Inspecting `<log-file>` when `exit` is non-zero → you MUST extract only the failing assertions, compiler diagnostics, and surrounding error context needed to fix the root cause.
 
-| Claim | Proof REQUIRED | Not sufficient |
+## Required Proof by Claim
+
+| Claim | Proof REQUIRED | Insufficient |
 |---|---|---|
-| Tests pass | the test command's output this session: 0 failures | a previous run, "should pass" |
-| Linter / types clean | the tool's output: 0 errors | a partial check, extrapolation |
-| Build succeeds | the build command: exit 0 | "the linter passed", "logs look fine" |
-| Bug fixed | the original symptom re-tested: passes | code changed, assumed fixed |
-| Regression test works | watched it fail before the fix and pass after | it passes once |
-| Requirements met | a line-by-line check against them | "the tests pass" |
-| Delegated / generated work done | inspected the actual diff and artifacts | a "success" report |
-
-## Red Flags — STOP
-
-Notice any of these → MUST stop and verify:
-
-- "should", "probably", or "seems to" about the result
-- confidence in the result standing in for a fresh run
-- expressing satisfaction before verifying ("Great!", "Perfect!", "Done!")
-- about to commit, push, or open a PR without a fresh check
-- trusting a reported success instead of checking the artifacts yourself
-- relying on a partial check, or on a passing linter as proof of the build or the tests
-- reading a check's result through a pipe (`| tail`, `| grep`, `| head`)
-- "just this once", or being tired and wanting it over
-- ANY wording that implies success when the check has not been run
+| Tests pass | Current-tree run with `exit: 0` and 0 failures | Prior tree, "should pass" |
+| Build / types / lint clean | Tool output with `exit: 0` and 0 errors | Partial check, inference |
+| Bug fixed | Reproducing test watched red before fix and green after | Code edited, assumed fixed |
+| Delegated work done | Actual diff, artifacts, and logged exit code inspected | Subagent's bare "done" message |

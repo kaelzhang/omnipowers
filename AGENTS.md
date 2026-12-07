@@ -151,9 +151,11 @@ fallback path, and points at that skill for the rest. The ladder:
 3. where the host already keeps documents of that role, when that is unambiguous;
 4. the fallback the skill states.
 
-Resolving to 3 or 4 MUST be confirmed with the user before the first write of
-that role in that project, and their answer governs from then on. Resolving to 1
-or 2 MUST NOT ask.
+Resolving a durable repository role (`design-docs` or `standards`) to 3 or 4
+MUST be confirmed with the user before the first write of that role in that
+project, and their answer governs from then on. Resolving to 1 or 2, or writing
+an ephemeral workbench role (`work-state`, `scratch`, or `records` under
+`.omnipowers/`), MUST NOT ask.
 
 **The declaration.** The host writes it once, as Markdown, inside a file its
 agents already load — never a new config file, never a machine-readable format:
