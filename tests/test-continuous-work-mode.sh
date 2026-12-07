@@ -324,21 +324,40 @@ out_ng_armed_gate2="$(cd "$NONGIT_DIR" && printf '{"conversationId":"c-ng","term
   && ok "armed non-Git project directory --gate releases second identical stop via block_once" \
   || bad "armed non-Git project directory --gate failed block_once release: $out_ng_armed_gate2"
 
-# 19. Monorepo subdirectory <project-root> resolves its own sentinel (never overridden by outer git root) and exempts subdir gate files (Pass-8 I-2)
+# 19. Monorepo subdirectory <project-root> resolves its own sentinel, normalizes REPOS to Git worktree root,
+#     exempts subdir gate files, re-blocks on sibling-dir untracked edits, and runs Check #5 symbol scan (Pass-8/9)
 rm -rf "$REPO/.omnipowers"
 SUBPROJ="$REPO/apps/web"
-mkdir -p "$SUBPROJ/.omnipowers" "$SUBPROJ/.agents/hooks"
+SUB_BASE="$(git -C "$REPO" rev-parse HEAD)"
+mkdir -p "$SUBPROJ/.omnipowers" "$SUBPROJ/.agents/hooks" "$SUBPROJ/src" "$REPO/packages/shared"
 cp "$CKPT" "$SUBPROJ/.agents/hooks/checkpoint.sh"
 printf '{"continuous-work-mode":{"Stop":[]}}\n' > "$SUBPROJ/.agents/hooks.json"
-printf 'goal=subproject goal\n- [ ] subproject item\n' > "$SUBPROJ/.omnipowers/continuous-mode"
+printf 'goal=subproject goal\nbase=%s\n- [ ] subproject item\n' "$SUB_BASE" > "$SUBPROJ/.omnipowers/continuous-mode"
 out_sub_gate="$(cd "$SUBPROJ" && printf '{"conversationId":"c-sub","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./.agents/hooks/checkpoint.sh --gate)"
 assert_contains "$out_sub_gate" "unmet: subproject item" "monorepo subdirectory <project-root> resolves its own sentinel instead of outer git root"
 rm -f "$SUBPROJ/.omnipowers/continuous-gate"*.last
 out_sub_far="$(cd "$TMP_DIR" && printf '{"conversationId":"c-sub","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$SUBPROJ/.agents/hooks/checkpoint.sh" --gate)"
 assert_contains "$out_sub_far" "unmet: subproject item" "monorepo subdirectory hook resolves via HOOK_PARENT even when cwd is outside repo"
 rep_sub="$(cd "$SUBPROJ" && bash ./.agents/hooks/checkpoint.sh)"
-assert_not_contains "$rep_sub" "uncommitted in repo:" "monorepo subdirectory hook and .omnipowers files are exempted from uncommitted report"
-rm -rf "$SUBPROJ"
+assert_not_contains "$rep_sub" "uncommitted in " "monorepo subdirectory hook and .omnipowers files are exempted from uncommitted report"
+
+# Sibling directory untracked edit changes state digest and re-blocks block_once
+rm -f "$SUBPROJ/.omnipowers/continuous-gate"*.last
+printf 'v = 1\n' > "$REPO/packages/shared/sibling_untracked.py"
+out_sib1="$(cd "$SUBPROJ" && printf '{"conversationId":"c-sub","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./.agents/hooks/checkpoint.sh --gate)"
+assert_contains "$out_sib1" '"decision":[[:space:]]*"continue"' "monorepo stop #1 blocks with sibling untracked file"
+printf 'v = 2\n' > "$REPO/packages/shared/sibling_untracked.py"
+out_sib2="$(cd "$SUBPROJ" && printf '{"conversationId":"c-sub","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./.agents/hooks/checkpoint.sh --gate)"
+assert_contains "$out_sib2" '"decision":[[:space:]]*"continue"' "monorepo stop #2 re-blocks when sibling-dir untracked file changes"
+rm -f "$REPO/packages/shared/sibling_untracked.py"
+
+# Check #5 unreferenced symbol scan works inside monorepo subdirectory when UNMET == 0
+printf 'pub fn orphan_subproj_symbol() {}\n' > "$SUBPROJ/src/orphan.rs"
+git -C "$REPO" add apps/web/src/orphan.rs && git -C "$REPO" commit -qm "add orphan_subproj_symbol"
+printf 'goal=subproject goal\nbase=%s\n- [x] subproject item\n' "$SUB_BASE" > "$SUBPROJ/.omnipowers/continuous-mode"
+rep_sub_sym="$(cd "$SUBPROJ" && bash ./.agents/hooks/checkpoint.sh)"
+assert_contains "$rep_sub_sym" "defined but never referenced outside apps/web/src/orphan.rs: orphan_subproj_symbol" "monorepo subdirectory Check #5 scans added symbols against Git worktree root"
+rm -rf "$SUBPROJ" "$REPO/packages"
 
 # 20. Disarmed repository with dirty files does not falsely print 'Every acceptance item is checked. Delivered -> disarm now' (Pass-8 I-2)
 printf 'scratch_dirty\n' > "$REPO/dirty_disarmed.txt"

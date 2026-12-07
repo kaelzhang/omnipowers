@@ -236,15 +236,22 @@ strip_comment() {
 }
 
 add_repo() {
-  local candidate="$1" existing
+  local candidate="$1" top existing
   [ -n "$candidate" ] || return 0
-  for existing in "${REPOS[@]}"; do
+  top=$(git -C "$candidate" rev-parse --show-toplevel 2>/dev/null || true)
+  if [ -n "$top" ]; then
+    candidate=$(cd "$top" 2>/dev/null && pwd -P || printf '%s' "$top")
+  elif [ -d "$candidate" ]; then
+    candidate=$(cd "$candidate" 2>/dev/null && pwd -P || printf '%s' "$candidate")
+  fi
+  for existing in ${REPOS[@]+"${REPOS[@]}"}; do
     [ "$existing" = "$candidate" ] && return 0
   done
   REPOS+=("$candidate")
 }
 
-BASE=""; GOAL=""; DEADLINE=""; REQUIRE_PUSH=0; DEFECTS=(); REPOS=("$ROOT")
+BASE=""; GOAL=""; DEADLINE=""; REQUIRE_PUSH=0; DEFECTS=(); REPOS=()
+add_repo "$ROOT"
 [ "$WORK_ROOT" != "$ROOT" ] && add_repo "$WORK_ROOT"
 
 if [ -f "$SENTINEL" ]; then
@@ -392,7 +399,7 @@ EXEMPT_STATUS_RE='(^|/)(\.omnipowers/|\.agents/hooks\.json$|\.agents/hooks/check
 TEST_PATH_RE='(^|/)(tests?|__tests__|specs?)(/|$)|(\.|_)(test|spec)\.'
 
 # 1. Uncommitted work, per top-level module.
-for repo in "${REPOS[@]}"; do
+for repo in ${REPOS[@]+"${REPOS[@]}"}; do
   git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 || continue
   label=$(basename "$repo")
   dirty=$(git -C "$repo" -c core.quotePath=false status --porcelain -uall 2>/dev/null \
@@ -507,7 +514,7 @@ done
 # 5. Capability built with no way in: a symbol added since $BASE, referenced
 #    nowhere outside the file that defines it (run at delivery when UNMET == 0).
 if [ "$UNMET" -eq 0 ] && [ -n "$BASE" ]; then
-  for repo in "${REPOS[@]}"; do
+  for repo in ${REPOS[@]+"${REPOS[@]}"}; do
     git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 || continue
     repo_base="$BASE"
     git -C "$repo" rev-parse --verify "${repo_base}^{commit}" >/dev/null 2>&1 || continue
@@ -543,7 +550,7 @@ if [ "$UNMET" -eq 0 ] && [ -n "$BASE" ]; then
                  | head -1)
           if [ -z "$hits" ]; then
             label_f="$f"
-            [ "$repo" != "$ROOT" ] && label_f="$(basename "$repo")/$f"
+            [ "$repo" != "${REPOS[0]}" ] && label_f="$(basename "$repo")/$f"
             add "defined but never referenced outside $label_f: $sym"
           fi
         done <<< "$added_syms"
@@ -588,7 +595,7 @@ state_payload="$(
     elif [ -f "$d" ]; then hash_file "$d"
     fi
   done
-  for repo in "${REPOS[@]}"; do
+  for repo in ${REPOS[@]+"${REPOS[@]}"}; do
     git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 || continue
     printf '== %s ==\n' "$repo"
     git -C "$repo" rev-parse HEAD 2>/dev/null || true
