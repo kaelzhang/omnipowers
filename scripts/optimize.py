@@ -5,8 +5,9 @@ SkillOpt is an EXTERNAL dependency (not vendored). Point SKILLOPT_HOME at a loca
 clone of https://github.com/microsoft/SkillOpt (default: ~/Sources/harness/SkillOpt).
 
 What it does, per skill: replay tasks under the skill, propose BOUNDED edits,
-gate them on a held-out split, and STAGE a proposal under <repo>/.skillopt-sleep/
-(gitignored). It NEVER edits a skill until you `adopt`.
+gate them on a held-out split, validate against omnipowers frontmatter + style
+gates, and STAGE a proposal under <repo>/.skillopt-sleep/ (gitignored). It NEVER
+edits a skill until you `adopt`.
 
 Tasks come from one of two sources, per skill:
   * curated  — <eval-root>/<skill>/tasks.json exists  -> replay that reviewed set.
@@ -18,11 +19,13 @@ Backend is REQUIRED and must be `claude` or `codex` (both call real models and
 cost budget). `mock` is test-only and selectable ONLY via OMNIPOWERS_OPTIMIZE_MOCK=1.
 
 Usage:
-  optimize.py run    [--skill a,b,c] --backend claude|codex [--model M] [--dry]
-                     [--eval-root DIR] [--source claude|codex|auto] [--lookback-hours N]
-  optimize.py status [--skill a,b,c]
-  optimize.py adopt  --skill NAME          # apply that skill's staged proposal (backup kept)
-  optimize.py list                         # every skill: eval set? config? last staged?
+  optimize.py run    [--locale LOC] (--skill a,b,c | --all) --backend claude|codex
+                     [--model M] [--dry] [--eval-root DIR]
+                     [--source claude|codex|auto] [--lookback-hours N]
+  optimize.py pool   [--locale LOC] --backend claude|codex [--out FILE]
+  optimize.py status [--locale LOC] [--skill a,b,c]
+  optimize.py adopt  [--locale LOC] --skill NAME [--force-adopt]
+  optimize.py list   [--locale LOC]
 
 Env:
   SKILLOPT_HOME              clone of microsoft/SkillOpt (default ~/Sources/harness/SkillOpt)
@@ -32,13 +35,17 @@ Env:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 from typing import Any, Dict, List, Optional, Tuple
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
-SKILLS_DIR = os.path.join(REPO, "skills", "en")
+SKILLS_ROOT = os.path.join(REPO, "skills")
 ARTIFACT_DIR = os.path.join(REPO, ".skillopt-sleep")          # gitignored
 STATE_ROOT = os.path.join(ARTIFACT_DIR, "state")              # per-skill SkillOpt state
 INDEX_PATH = os.path.join(ARTIFACT_DIR, "driver-index.json")  # skill -> last staging dir
@@ -62,6 +69,24 @@ def _mock_allowed() -> bool:
     return os.environ.get("OMNIPOWERS_OPTIMIZE_MOCK", "").strip().lower() in {"1", "true", "yes"}
 
 
+def available_locales() -> List[str]:
+    if not os.path.isdir(SKILLS_ROOT):
+        return ["en"]
+    out = sorted(
+        d for d in os.listdir(SKILLS_ROOT)
+        if not d.startswith(".") and os.path.isdir(os.path.join(SKILLS_ROOT, d))
+    )
+    return out or ["en"]
+
+
+def skills_dir(locale: str = "en") -> str:
+    return os.path.join(SKILLS_ROOT, locale)
+
+
+def _index_key(name: str, locale: str) -> str:
+    return name if locale == "en" else f"{locale}/{name}"
+
+
 def load_skillopt() -> None:
     """Put the external SkillOpt clone on sys.path and verify it imports."""
     home = os.environ.get("SKILLOPT_HOME") or os.path.expanduser("~/Sources/harness/SkillOpt")
@@ -76,18 +101,19 @@ def load_skillopt() -> None:
 
 # ── discovery ────────────────────────────────────────────────────────────────
 
-def all_skills() -> List[str]:
+def all_skills(locale: str = "en") -> List[str]:
     out = []
-    if not os.path.isdir(SKILLS_DIR):
+    sdir = skills_dir(locale)
+    if not os.path.isdir(sdir):
         return out
-    for name in sorted(os.listdir(SKILLS_DIR)):
-        if os.path.isfile(os.path.join(SKILLS_DIR, name, "SKILL.md")):
+    for name in sorted(os.listdir(sdir)):
+        if os.path.isfile(os.path.join(sdir, name, "SKILL.md")):
             out.append(name)
     return out
 
 
-def skill_md(name: str) -> str:
-    return os.path.join(SKILLS_DIR, name, "SKILL.md")
+def skill_md(name: str, locale: str = "en") -> str:
+    return os.path.join(skills_dir(locale), name, "SKILL.md")
 
 
 def eval_root(cli_value: str) -> str:
@@ -114,13 +140,14 @@ def config_for(name: str, root: str) -> Dict[str, Any]:
     return {}
 
 
-def resolve_targets(skill_arg: str) -> List[str]:
-    present = all_skills()
-    if not skill_arg:
+def resolve_targets(skill_arg: str, locale: str = "en") -> List[str]:
+    present = all_skills(locale)
+    cleaned = (skill_arg or "").strip()
+    if not cleaned or cleaned.lower() == "all":
         if not present:
-            die(f"no skills found under {SKILLS_DIR}")
+            die(f"no skills found under {skills_dir(locale)}")
         return present
-    want = [s.strip() for s in skill_arg.split(",") if s.strip()]
+    want = [s.strip() for s in cleaned.split(",") if s.strip()]
     missing = [s for s in want if s not in present]
     if missing:
         die(f"unknown skill(s): {', '.join(missing)} (have: {', '.join(present)})")
@@ -136,6 +163,173 @@ def resolve_backend(cli_backend: str, cfg_backend: str) -> str:
     if chosen not in USER_BACKENDS and chosen != "mock":
         die(f"unsupported backend '{chosen}' — use {' or '.join(USER_BACKENDS)}")
     return chosen
+
+
+# ── frontmatter + style-gate candidate validation ────────────────────────────
+
+def _validate_frontmatter(text: str, expected_name: str, locale: str) -> List[str]:
+    errors: List[str] = []
+    if not text.startswith("---\n"):
+        return ["missing opening '---' frontmatter fence"]
+    end = text.find("\n---\n", 4)
+    if end == -1:
+        return ["unclosed frontmatter block"]
+    fm = text[4:end]
+    parsed: Dict[str, str] = {}
+    for raw_line in fm.split("\n"):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        m = re.match(r"^([A-Za-z_][\w-]*):(?:[ \t]+(.*))?$", raw_line)
+        if not m:
+            errors.append(f"invalid frontmatter line: {raw_line!r}")
+            continue
+        k, v = m.group(1), (m.group(2) or "").strip()
+        if not v:
+            errors.append(f"empty value for '{k}'")
+            continue
+        if v[0] == '"':
+            cm = re.match(r'^"((?:\\.|[^"\\])*)"\s*(?:#.*)?$', v)
+            if not cm:
+                errors.append(f"unclosed or unescaped double quote in '{k}'")
+                continue
+            parsed[k] = cm.group(1).replace('\\"', '"').replace("\\\\", "\\")
+        elif v[0] == "'":
+            cm = re.match(r"^'((?:''|[^'])*)'\s*(?:#.*)?$", v)
+            if not cm:
+                errors.append(f"unclosed or unescaped single quote in '{k}'")
+                continue
+            parsed[k] = cm.group(1).replace("''", "'")
+        else:
+            if re.search(r":(?:\s|$)", v):
+                errors.append(f"unquoted '{k}' contains a bare colon")
+                continue
+            parsed[k] = v
+    try:
+        import yaml  # type: ignore[import-untyped]
+        ydata = yaml.safe_load(fm)
+        if not isinstance(ydata, dict):
+            errors.append("YAML frontmatter is not a mapping")
+    except ImportError:
+        pass
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"YAML parse error: {exc}")
+
+    for req in ("name", "description"):
+        if not parsed.get(req, "").strip():
+            errors.append(f"missing or empty '{req}'")
+    if "name" in parsed and parsed["name"].strip() != expected_name:
+        errors.append(f"frontmatter name {parsed['name']!r} != {expected_name!r}")
+    if locale == "en" and "description" in parsed:
+        if re.search(r"[\u3400-\u9fff]", parsed["description"]):
+            errors.append("English description contains CJK characters")
+    return errors
+
+
+def validate_candidate_skill(path: str, locale: str, expected_name: str) -> Tuple[bool, List[str]]:
+    """Validate a candidate SKILL.md against frontmatter and locale style gate."""
+    if not os.path.isfile(path):
+        return False, [f"candidate file missing: {path}"]
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except Exception as exc:  # noqa: BLE001
+        return False, [f"unreadable candidate: {exc}"]
+
+    errors = _validate_frontmatter(text, expected_name, locale)
+    gate_name = "style_gate_zh.py" if locale == "zh-CN" else "style_gate.py"
+    gate_script = os.path.join(REPO, "tests", gate_name)
+    if os.path.isfile(gate_script):
+        proc = subprocess.run(
+            [sys.executable, gate_script, path],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            lines = (proc.stdout or proc.stderr or "").strip().splitlines()
+            errors.extend(lines or [f"{gate_name} failed"])
+    return (len(errors) == 0), errors
+
+
+# ── deterministic session-grouped holdout split (zero intra-session leakage) ─
+
+def _task_session_key(task: Any) -> str:
+    sid = getattr(task, "session_id", "")
+    if isinstance(sid, str) and sid.strip():
+        return sid.strip()
+    sessions = getattr(task, "source_sessions", None) or []
+    if isinstance(sessions, (list, tuple)):
+        clean = sorted(str(s).strip() for s in sessions if str(s).strip())
+        if clean:
+            return clean[0]
+    tid = getattr(task, "id", "")
+    return str(tid or "")
+
+
+def assign_session_splits(
+    tasks: List[Any],
+    *,
+    val_fraction: float = 0.34,
+    test_fraction: float = 0.0,
+    holdout_fraction: Optional[float] = None,
+    seed: int = 42,
+) -> List[Any]:
+    """Split tasks deterministically by hashing session_id (never individual task id).
+
+    Every task mined from the same session shares one session key and therefore
+    always lands in the exact same split across runs and across nights.
+    """
+    if holdout_fraction is not None:
+        val_fraction = holdout_fraction
+
+    dream = [t for t in tasks if getattr(t, "origin", "real") == "dream"]
+    real = [t for t in tasks if getattr(t, "origin", "real") != "dream"]
+
+    for t in dream:
+        t.split = "train"
+
+    val_cut = int(round(val_fraction * 100))
+    test_cut = val_cut + int(round(test_fraction * 100))
+
+    groups: Dict[str, List[Any]] = {}
+    group_order: List[str] = []
+    for t in real:
+        skey = _task_session_key(t)
+        if skey not in groups:
+            groups[skey] = []
+            group_order.append(skey)
+        groups[skey].append(t)
+
+    group_split: Dict[str, str] = {}
+    for skey in group_order:
+        bucket = int(hashlib.sha256(f"{seed}:{skey}".encode("utf-8")).hexdigest(), 16) % 100
+        if bucket < val_cut:
+            group_split[skey] = "val"
+        elif bucket < test_cut:
+            group_split[skey] = "test"
+        else:
+            group_split[skey] = "train"
+
+    # Only rebalance whole session groups when >=2 distinct sessions exist, so
+    # tasks from the same session are NEVER split across train and holdout.
+    if len(group_order) >= 2:
+        if "val" not in set(group_split.values()):
+            group_split[group_order[-1]] = "val"
+        if not dream and "train" not in set(group_split.values()):
+            group_split[group_order[0]] = "train"
+        if test_fraction > 0 and len(group_order) >= 3 and "test" not in set(group_split.values()):
+            for skey in group_order:
+                if group_split[skey] == "train":
+                    group_split[skey] = "test"
+                    break
+
+    for skey, members in groups.items():
+        sp = group_split[skey]
+        for t in members:
+            t.split = sp
+
+    return tasks
 
 
 # ── driver-side staging index (so adopt targets the right skill) ─────────────
@@ -182,19 +376,15 @@ def _load_pool(path: str):
 
 # ── run ──────────────────────────────────────────────────────────────────────
 
-def _build_overrides(name: str, backend: str, cfg: Dict[str, Any], args) -> Dict[str, Any]:
-    """Compose SkillOpt config overrides for ONE skill's consolidate run.
-
-    Every per-skill run replays seed_tasks (curated eval or a slice of the shared
-    mined pool), so harvest is skipped here — which also sidesteps SkillOpt's
-    per-run `last_harvest` shared-default bug. CLI flags > per-skill config.json.
-    """
+def _build_overrides(name: str, backend: str, cfg: Dict[str, Any], args, locale: str = "en") -> Dict[str, Any]:
+    """Compose SkillOpt config overrides for ONE skill's consolidate run."""
+    state_sub = os.path.join(STATE_ROOT, name) if locale == "en" else os.path.join(STATE_ROOT, locale, name)
     ov: Dict[str, Any] = {
         "invoked_project": REPO,
         "projects": "invoked",                          # harvest skipped (seed_tasks given)
-        "target_skill_path": skill_md(name),
+        "target_skill_path": skill_md(name, locale),
         "backend": backend,
-        "state_dir": os.path.join(STATE_ROOT, name),    # per-skill staging/night isolation
+        "state_dir": state_sub,                         # per-locale, per-skill staging isolation
         "evolve_skill": True,
         "evolve_memory": False,                          # never touch repo CLAUDE.md/AGENTS.md
     }
@@ -210,38 +400,39 @@ def _build_overrides(name: str, backend: str, cfg: Dict[str, Any], args) -> Dict
     return ov
 
 
-def _read_skill_text(name: str) -> str:
+def _read_skill_text(name: str, locale: str = "en") -> str:
     try:
-        with open(skill_md(name), encoding="utf-8") as f:
+        with open(skill_md(name, locale), encoding="utf-8") as f:
             return f.read()
     except Exception:  # noqa: BLE001
         return ""
 
 
 def _digest_text(d) -> str:
+    """Extract user prompts and repo metadata only (never assistant_finals)."""
     parts = list(getattr(d, "user_prompts", []) or [])
-    fin = getattr(d, "assistant_finals", []) or []
-    if fin:
-        parts.append(fin[-1])
-    parts += list(getattr(d, "tools_used", []) or [])
+    proj = getattr(d, "project", "")
+    if proj:
+        parts.append(os.path.basename(str(proj)))
     gb = getattr(d, "git_branch", "")
     if gb:
         parts.append(gb)
+    parts += list(getattr(d, "files_touched", []) or [])
+    parts += list(getattr(d, "tools_used", []) or [])
     return "\n".join(str(p) for p in parts)
 
 
-def _relevant_digests(digests, skill_names):
-    """Keep only sessions whose text overlaps SOME target skill's keywords (cheap,
-    no LLM). This both raises relevance and cuts how many sessions we pay to mine.
-    Falls back to all sessions if nothing matches (so a sparse history still runs).
-    """
+def _relevant_digests(digests, skill_names: List[str], locale: str = "en"):
+    """Keep only sessions whose user prompts / repo metadata overlap target skill keywords."""
     try:
         from skillopt_sleep.mine import target_task_keywords, _target_tokens
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        print(f"[optimize] WARNING: relevance pre-filter unavailable ({exc}); keeping all sessions",
+              file=sys.stderr)
         return digests
     kw = []
     for name in skill_names:
-        strong, weak = target_task_keywords(_read_skill_text(name), skill_md(name))
+        strong, weak = target_task_keywords(_read_skill_text(name, locale), skill_md(name, locale))
         if strong or weak:
             kw.append((strong, weak))
     if not kw:
@@ -254,19 +445,13 @@ def _relevant_digests(digests, skill_names):
     return keep or digests
 
 
-def _harvest_mine_pool(args, backend_name: str, skill_names: List[str]):
-    """Harvest + mine the shared candidate task pool ONCE.
-
-    Engineering: (1) relevance pre-filter sessions to the target skills (cheap, no
-    LLM) so we never pay to mine irrelevant history; (2) mine the survivors with
-    BOUNDED parallelism (`--jobs`), because per-session mining is slow (~25s) but
-    independent. Returns (pool, n_mined_sessions).
-    """
+def _harvest_mine_pool(args, backend_name: str, skill_names: List[str], locale: str = "en"):
+    """Harvest + mine the shared candidate task pool ONCE."""
     import time
     from concurrent.futures import ThreadPoolExecutor
     from skillopt_sleep.config import load_config
     from skillopt_sleep.harvest_sources import harvest_for_config
-    from skillopt_sleep.mine import mine, dedup_tasks, assign_splits
+    from skillopt_sleep.mine import mine, dedup_tasks
     from skillopt_sleep.backend import get_backend
     from skillopt_sleep.state import _now_iso
 
@@ -290,16 +475,16 @@ def _harvest_mine_pool(args, backend_name: str, skill_names: List[str]):
     if not digests:
         return [], 0
     n_harvested = len(digests)
-    digests = _relevant_digests(digests, skill_names)[:max_sessions]
+    digests = _relevant_digests(digests, skill_names, locale)[:max_sessions]
     jobs = max(1, int(getattr(args, "jobs", 0) or 6))
 
     if backend_name == "mock":
         print(f"[optimize] mining: {n_harvested} harvested → {len(digests)} relevant (heuristic, mock)")
         pool = mine(digests, llm_miner=None, target_skill_text="", target_skill_path="",
                     max_tasks=cap * 3, candidate_limit=cap * 3, holdout_fraction=frac, seed=seed)
+        pool = assign_session_splits(pool, holdout_fraction=frac, seed=seed)
         return pool, len(digests)
 
-    # real backend → bounded-parallel LLM mining (own loop; SkillOpt's is serial)
     from skillopt_sleep.llm_miner import _digest_to_prompt, _extract_json, _mk_task
     be = get_backend(backend_name, model=cfg.get("model", ""), codex_path="", project_dir=REPO)
     print(f"[optimize] mining: {n_harvested} harvested → {len(digests)} relevant, "
@@ -319,51 +504,57 @@ def _harvest_mine_pool(args, backend_name: str, skill_names: List[str]):
                     out.append(t)
         return out
 
-    pool: List[Any] = []
+    pool = []
     with ThreadPoolExecutor(max_workers=jobs) as ex:
         for tasks in ex.map(_mine_one, digests):
             pool.extend(tasks)
     pool = dedup_tasks(pool)[:cap * 3]
-    pool = assign_splits(pool, holdout_fraction=frac, seed=seed)
+    pool = assign_session_splits(pool, holdout_fraction=frac, seed=seed)
     return pool, len(digests)
 
 
 def cmd_pool(args) -> int:
-    """Harvest + LLM-mine the shared task pool ONCE and persist it.
-
-    Reading transcripts is cheap; mining (LLM task extraction) is the expensive,
-    slow step — so it runs a single time here and is reused by `run --pool`,
-    instead of being repeated per skill or per run. Mine with a fast, cheap
-    backend (e.g. claude / haiku); optimize later with a strong one (codex).
-    """
+    """Harvest + LLM-mine the shared task pool ONCE and persist it."""
     load_skillopt()
+    locale = args.locale
     backend = resolve_backend(args.backend, "")
-    pool, n_sessions = _harvest_mine_pool(args, backend, all_skills())
+    pool, n_sessions = _harvest_mine_pool(args, backend, all_skills(locale), locale)
     out = args.out or POOL_PATH
     _save_pool(pool, n_sessions, out, backend)
     print(f"[optimize] mined pool: {n_sessions} session(s) → {len(pool)} task(s) "
-          f"(backend={backend}) → {out}")
+          f"(backend={backend}, locale={locale}) → {out}")
     print(f"[optimize] reuse it (no re-mining): make optimize POOL={out} BACKEND=<claude|codex>")
     return 0
 
 
 def cmd_run(args) -> int:
+    locale = args.locale
+    root = eval_root(args.eval_root)
+    explicit_all = bool(getattr(args, "all_skills", False)) or (args.skill or "").strip().lower() == "all"
+    if not (args.skill or "").strip() and not explicit_all and not args.dry:
+        probe_backend = (args.backend or ("mock" if _mock_allowed() else "")).strip().lower()
+        if probe_backend != "mock":
+            die("refusing full-collection real-backend run without explicit scope — "
+                "pass --skill NAME (or --all / SKILL=all)")
+
     load_skillopt()
     import copy
     from skillopt_sleep.config import load_config
     from skillopt_sleep.cycle import run_sleep_cycle
     from skillopt_sleep.tasks_file import load_tasks_file
-    from skillopt_sleep.mine import assign_splits, filter_tasks_for_target
+    from skillopt_sleep.mine import filter_tasks_for_target
 
-    root = eval_root(args.eval_root)
-    targets = resolve_targets(args.skill)
+    targets = resolve_targets(args.skill, locale)
+    if not (args.skill or "").strip() and not explicit_all and not args.dry:
+        for n in targets:
+            b = resolve_backend(args.backend, str(config_for(n, root).get("backend", "")))
+            if b != "mock":
+                die("refusing full-collection real-backend run without explicit scope — "
+                    "pass --skill NAME (or --all / SKILL=all)")
+
     idx = _read_index()
     rows: List[Dict[str, Any]] = []
 
-    # Auto-discovery skills (no curated eval) share ONE harvest+mine pass — the
-    # expensive LLM mining runs once, not once per skill. Every per-skill run
-    # below replays seed_tasks and never harvests, so SkillOpt's per-run
-    # last_harvest shared-default bug cannot bite.
     mine_targets = [n for n in targets if not tasks_file_for(n, root)]
     pool: List[Any] = []
     n_sessions = 0
@@ -377,7 +568,7 @@ def cmd_run(args) -> int:
                 print(f"[optimize] loaded persisted pool: {len(pool)} task(s) from {pool_path} (no re-mining)")
         else:
             pool_backend = resolve_backend(args.backend, str(config_for(mine_targets[0], root).get("backend", "")))
-            pool, n_sessions = _harvest_mine_pool(args, pool_backend, mine_targets)
+            pool, n_sessions = _harvest_mine_pool(args, pool_backend, mine_targets, locale)
             if not args.json:
                 print(f"[optimize] shared pool: {n_sessions} session(s) → {len(pool)} mined task(s), "
                       f"harvested + mined once for {len(mine_targets)} auto-discovery skill(s)")
@@ -385,7 +576,7 @@ def cmd_run(args) -> int:
     for name in targets:
         cfg = config_for(name, root)
         backend = resolve_backend(args.backend, str(cfg.get("backend", "")))
-        scfg = load_config(**_build_overrides(name, backend, cfg, args))
+        scfg = load_config(**_build_overrides(name, backend, cfg, args, locale))
         cap = scfg.get("max_tasks_per_night", 40)
         frac = scfg.get("holdout_fraction", 0.34)
         seed = scfg.get("seed", 42)
@@ -393,6 +584,7 @@ def cmd_run(args) -> int:
         tf = tasks_file_for(name, root)
         if tf:
             seed_tasks, meta = load_tasks_file(tf, holdout_fraction=frac, seed=seed)
+            seed_tasks = assign_session_splits(seed_tasks, holdout_fraction=frac, seed=seed)
             source = "eval"
             if backend != "mock" and meta.get("reviewed") is not True:
                 print(f"[skip] {name}: real-backend replay refused — {tf} is not "
@@ -402,11 +594,13 @@ def cmd_run(args) -> int:
                 continue
         else:
             source = "mined"
-            relevant = filter_tasks_for_target(pool, _read_skill_text(name), skill_md(name)) if pool else []
+            relevant = filter_tasks_for_target(
+                pool, _read_skill_text(name, locale), skill_md(name, locale)
+            ) if pool else []
             if relevant is pool:                  # identity sentinel → nothing matched this skill
                 relevant = []
             relevant = copy.deepcopy(list(relevant)[:cap])
-            seed_tasks = assign_splits(relevant, holdout_fraction=frac, seed=seed) if relevant else []
+            seed_tasks = assign_session_splits(relevant, holdout_fraction=frac, seed=seed) if relevant else []
             if not seed_tasks:
                 rows.append({"skill": name, "source": "mined:0", "tasks": 0, "baseline": None,
                              "candidate": None, "gate": "", "accepted": False, "staging": ""})
@@ -414,27 +608,45 @@ def cmd_run(args) -> int:
 
         outcome = run_sleep_cycle(scfg, seed_tasks=seed_tasks, dry_run=bool(args.dry))
         rep = outcome.report
-        if not args.dry and outcome.staging_dir:
-            idx[name] = outcome.staging_dir
+        staging_dir = outcome.staging_dir or ""
+        gate_action = rep.gate_action
+        accepted = rep.accepted
+
+        if not args.dry and staging_dir:
+            proposed = os.path.join(staging_dir, "proposed_SKILL.md")
+            if os.path.isfile(proposed):
+                ok_valid, errs = validate_candidate_skill(proposed, locale, name)
+                if not ok_valid:
+                    print(f"[optimize] REJECTED candidate for {locale}/{name} (style/frontmatter gate):\n  "
+                          + "\n  ".join(errs), file=sys.stderr)
+                    shutil.rmtree(staging_dir, ignore_errors=True)
+                    staging_dir = ""
+                    accepted = False
+                    gate_action = "rejected:style_gate"
+            if staging_dir:
+                idx[_index_key(name, locale)] = staging_dir
+
         rows.append({
             "skill": name,
+            "locale": locale,
             "source": f"{source}:{rep.n_tasks}",
             "tasks": rep.n_tasks,
             "baseline": rep.baseline_score,
             "candidate": rep.candidate_score,
-            "gate": rep.gate_action,
-            "accepted": rep.accepted,
-            "staging": outcome.staging_dir or "",
+            "gate": gate_action,
+            "accepted": accepted,
+            "staging": staging_dir,
         })
 
     if not args.dry:
         _write_index(idx)
 
     if args.json:
-        print(json.dumps({"dry_run": bool(args.dry), "backend_default": args.backend,
+        print(json.dumps({"dry_run": bool(args.dry), "locale": locale,
+                          "backend_default": args.backend,
                           "n_sessions": n_sessions, "results": rows}, ensure_ascii=False, indent=2))
     else:
-        _print_table(rows, dry=bool(args.dry))
+        _print_table(rows, dry=bool(args.dry), locale=locale)
     return 0
 
 
@@ -442,34 +654,46 @@ def _fmt_score(v: Optional[float]) -> str:
     return "  -  " if v is None else f"{v:.3f}"
 
 
-def _print_table(rows: List[Dict[str, Any]], *, dry: bool) -> None:
+def _print_table(rows: List[Dict[str, Any]], *, dry: bool, locale: str = "en") -> None:
     if not rows:
         print("[optimize] nothing to do")
         return
     w = max((len(r["skill"]) for r in rows), default=5)
-    print(f"[optimize] {'(dry-run, no staging) ' if dry else ''}{len(rows)} skill(s)")
-    print(f"  {'skill'.ljust(w)}  {'source':<10}  {'base':>5} {'cand':>5}  {'gate':<16} staged")
+    print(f"[optimize] {'(dry-run, no staging) ' if dry else ''}locale={locale} {len(rows)} skill(s)")
+    print(f"  {'skill'.ljust(w)}  {'source':<10}  {'base':>5} {'cand':>5}  {'gate':<18} staged")
     for r in rows:
         staged = "yes" if r["staging"] else ("-" if not r["accepted"] else "")
         print(f"  {r['skill'].ljust(w)}  {r['source']:<10}  "
               f"{_fmt_score(r['baseline']):>5} {_fmt_score(r['candidate']):>5}  "
-              f"{r['gate']:<16} {staged}")
+              f"{r['gate']:<18} {staged}")
     if not dry and any(r["staging"] for r in rows):
-        print("\n[optimize] review with `make optimize-status SKILL=<name>`, "
-              "then `make optimize-adopt SKILL=<name>`")
+        loc_hint = f" LOCALE={locale}" if locale != "en" else ""
+        print(f"\n[optimize] review with `make optimize-status SKILL=<name>{loc_hint}`, "
+              f"then `make optimize-adopt SKILL=<name>{loc_hint}`")
 
 
 # ── status / adopt / list ─────────────────────────────────────────────────────
 
 def cmd_status(args) -> int:
-    targets = resolve_targets(args.skill) if args.skill else sorted(_read_index())
-    if not targets:
+    locale = args.locale
+    idx = _read_index()
+    if args.skill:
+        targets = resolve_targets(args.skill, locale)
+        keys = [(_index_key(n, locale), n) for n in targets]
+    else:
+        prefix = "" if locale == "en" else f"{locale}/"
+        keys = []
+        for k in sorted(idx):
+            if locale == "en" and "/" not in k:
+                keys.append((k, k))
+            elif locale != "en" and k.startswith(prefix):
+                keys.append((k, k[len(prefix):]))
+    if not keys:
         print("[optimize] no staged proposals yet — run `make optimize` first")
         return 0
-    idx = _read_index()
-    for name in targets:
-        staging = idx.get(name, "")
-        print(f"\n=== {name} ===")
+    for key, name in keys:
+        staging = idx.get(key, "")
+        print(f"\n=== {locale}/{name} ===")
         if not staging or not os.path.isdir(staging):
             print("  (no staged proposal)")
             continue
@@ -482,41 +706,62 @@ def cmd_status(args) -> int:
 
 
 def cmd_adopt(args) -> int:
-    if not args.skill or "," in args.skill:
+    locale = args.locale
+    if not args.skill or "," in args.skill or args.skill.strip().lower() == "all":
         die("adopt takes exactly one skill: --skill NAME")
-    name = resolve_targets(args.skill)[0]
+    name = resolve_targets(args.skill, locale)[0]
     idx = _read_index()
-    staging = idx.get(name, "")
+    key = _index_key(name, locale)
+    staging = idx.get(key, "")
     if not staging or not os.path.isdir(staging):
-        die(f"{name}: no staged proposal to adopt (run `make optimize SKILL={name}` first)")
+        die(f"{locale}/{name}: no staged proposal to adopt (run `make optimize SKILL={name}` first)")
+
+    proposed = os.path.join(staging, "proposed_SKILL.md")
+    if os.path.isfile(proposed):
+        ok_valid, errs = validate_candidate_skill(proposed, locale, name)
+        if not ok_valid:
+            if not getattr(args, "force_adopt", False):
+                die(f"{locale}/{name}: refusing to adopt — candidate failed frontmatter/style gate:\n  "
+                    + "\n  ".join(errs)
+                    + "\n        (fix the staged proposal or pass --force-adopt to override)")
+            print(f"[optimize] WARNING: adopting {locale}/{name} despite gate failures (--force-adopt):\n  "
+                  + "\n  ".join(errs), file=sys.stderr)
+
     load_skillopt()
     from skillopt_sleep.staging import adopt as adopt_staging
     updated = adopt_staging(staging)
     if not updated:
-        print(f"[optimize] {name}: proposal contained no accepted changes")
+        print(f"[optimize] {locale}/{name}: proposal contained no accepted changes")
         return 0
-    print(f"[optimize] {name}: adopted from {staging}")
+    print(f"[optimize] {locale}/{name}: adopted from {staging}")
     for p in updated:
         print(f"   -> {p}")
-    idx.pop(name, None)
+    other_locales = [loc for loc in available_locales() if loc != locale]
+    if other_locales:
+        paired = ", ".join(f"skills/{loc}/{name}/SKILL.md" for loc in other_locales)
+        print(f"[optimize] NOTICE: sync paired locale file(s) ({paired}) before running `make test` "
+              "(locale parity gate requires identical BCP 14 counts, @ pointers, and fences).")
+    idx.pop(key, None)
     _write_index(idx)
     return 0
 
 
 def cmd_list(args) -> int:
+    locale = args.locale
     root = eval_root(args.eval_root)
     idx = _read_index()
-    skills = all_skills()
+    skills = all_skills(locale)
     if not skills:
-        print(f"[optimize] no skills under {SKILLS_DIR}")
+        print(f"[optimize] no skills under {skills_dir(locale)}")
         return 0
     w = max(len(s) for s in skills)
-    print(f"[optimize] eval-root: {root}")
+    print(f"[optimize] locale: {locale}  eval-root: {root}")
     print(f"  {'skill'.ljust(w)}  eval  config  staged")
     for name in skills:
         ev = "eval" if tasks_file_for(name, root) else "mine"
         cf = "yes" if os.path.isfile(os.path.join(root, name, "config.json")) else " - "
-        st = "yes" if (idx.get(name) and os.path.isdir(idx[name])) else " - "
+        key = _index_key(name, locale)
+        st = "yes" if (idx.get(key) and os.path.isdir(idx[key])) else " - "
         print(f"  {name.ljust(w)}  {ev:<4}  {cf:<6}  {st}")
     return 0
 
@@ -524,7 +769,9 @@ def cmd_list(args) -> int:
 # ── cli ────────────────────────────────────────────────────────────────────────
 
 def _add_run_flags(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--skill", default="", help="comma list (a,b,c); empty = all skills")
+    p.add_argument("--skill", default="", help="comma list (a,b,c) or 'all'")
+    p.add_argument("--all", dest="all_skills", action="store_true",
+                   help="explicitly authorize running across every skill on a real backend")
     p.add_argument("--backend", default="", help="claude | codex (required for normal use)")
     p.add_argument("--model", default="", help="backend model override")
     p.add_argument("--dry", action="store_true", help="report only; do not stage")
@@ -545,8 +792,11 @@ def _add_run_flags(p: argparse.ArgumentParser) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    locales = available_locales()
     parser = argparse.ArgumentParser(prog="optimize.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--locale", default="en", choices=locales,
+                        help=f"skill locale (default: en; choices: {', '.join(locales)})")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_run = sub.add_parser("run", help="optimize skill(s) -> staged proposals")
@@ -564,8 +814,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_status.add_argument("--skill", default="", help="comma list; empty = all staged")
     p_adopt = sub.add_parser("adopt", help="apply one skill's staged proposal (backup kept)")
     p_adopt.add_argument("--skill", default="", help="exactly one skill name")
+    p_adopt.add_argument("--force-adopt", action="store_true",
+                         help="override style/frontmatter gate refusal when adopting")
     p_list = sub.add_parser("list", help="list skills + eval/config/staged state")
     p_list.add_argument("--eval-root", default="")
+
+    for sp in sub.choices.values():
+        sp.add_argument("--locale", default=argparse.SUPPRESS, choices=locales,
+                        help=f"skill locale (default: en; choices: {', '.join(locales)})")
 
     args = parser.parse_args(argv)
     if args.cmd == "run":

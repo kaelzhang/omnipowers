@@ -25,12 +25,14 @@ serially**. Narrow it with `SKILLS=a,b` and `PHASE=triggers|compliance`.
 All fitness targets select `skills/en/` by default; pass `LOCALE=zh-CN` to
 measure `skills/zh-CN/` instead. The Python entrypoints accept `--locale`.
 
-## The four measurements (per skill)
+## The five measurements (per skill)
 
 1. **Trigger precision / recall** — `make fitness-triggers SKILL=<name> EVALSET=<file>`
-   runs the official skill-creator harness over a labelled query set
-   (`[{"query": …, "should_trigger": true|false}, …]`): does the description fire
-   when it should and stay quiet when it shouldn't? Cheap (description-only runs).
+   runs `fitness.py`'s inline v2 competitive runner over a labelled query set
+   (`[{"query": …, "should_trigger": true|false}, …]`): every description in the
+   collection is planted competitively as a synthetic command in a clean-room
+   scratch/fixture directory, and headless `claude -p` measures whether the target
+   description fires when it should and stays quiet when it shouldn't.
 2. **Compliance delta vs a no-skill control** — `make fitness-compliance SKILL=<name>`
    runs each scenario twice in an identical fixture (skill text injected vs not),
    grades both transcripts blind against the scenario's expectations, and reports
@@ -68,17 +70,20 @@ measure `skills/zh-CN/` instead. The Python entrypoints accept `--locale`.
   test but has no nameable failure mode is still a candidate for downgrade.
 - Eval sets live outside this repo (dev data): keep them with your workspace and
   pass `EVALSET=` (or set `OMNIPOWERS_FITNESS_ROOT`).
-- The harness is an external dependency: a clone of
-  [anthropics/skills](https://github.com/anthropics/skills) at
-  `~/Sources/harness/anthropic-skills` (override with `SKILLCREATOR_HOME`). Its
-  trigger evals shell out to an authenticated `claude` CLI.
-- **Trigger evals need a clean room.** The harness measures the description via a
-  synthetic command; a globally installed copy of the skill shadows it, and a
+- Structural validation (`make fitness-validate`) uses `quick_validate.py` from an
+  external clone of [anthropics/skills](https://github.com/anthropics/skills) at
+  `~/Sources/harness/anthropic-skills` (override with `SKILLCREATOR_HOME`). Trigger
+  and compliance evals run directly in `fitness.py` and `compliance.py`, shelling
+  out to an authenticated `claude` CLI.
+- **Trigger evals need a clean room.** `fitness.py` measures each description via
+  competitive synthetic commands; a globally installed copy of the skill (in
+  `~/.claude/skills` or `~/.agents/skills`) shadows the synthetic command, and a
   real project cwd makes the model start working instead of reaching for a
   skill — both zero the measurement (uniform 0/N across all queries is the
-  tell). `make uninstall` before a trigger round, reinstall with `make dev`
-  after; `fitness.py` already runs each eval from an empty scratch directory
-  and warns if the skill is still installed.
+  tell). Run `make uninstall TARGETS="claude codex antigravity"` before a trigger
+  round, and reinstall with `make dev` after; `fitness.py` runs each eval from a
+  clean scratch directory and aborts `fitness-round` (or warns on standalone runs)
+  if any skill is still installed.
 - **Trigger protocol (v2, validated).** Each eval case names a small **fixture
   repo** (copied into the scratch + `setup.sh` for git state) so repo-contextual
   queries are ecologically plausible; all descriptions are planted competitively;

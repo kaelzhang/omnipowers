@@ -27,9 +27,19 @@ printf '{"continuous-work-mode":{"Stop":[{"type":"command","command":"bash %s/.a
 out_inert="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
 [ "$out_inert" = '{"decision":"stop"}' ] && ok "disarmed Antigravity gate outputs decision=stop" || bad "disarmed Antigravity gate got: $out_inert"
 
-# 2. Arm sentinel with one open item; run from .agents/ cwd as Antigravity does
+# 2. SubagentStop before parent stops does NOT hijack $OWNER or touch parent's $MARKER
 printf 'goal=fix login timeout\n- [ ] fix login timeout\n' > "$REPO/.omnipowers/continuous-mode"
+printf 'parent-marker-state' > "$REPO/.omnipowers/continuous-gate.last"
+(cd "$REPO" && printf '{"session_id":"sub-sess-1","hook_event_name":"SubagentStop"}' | bash "$CKPT" --gate >/dev/null 2>&1) || true
+[ ! -f "$REPO/.omnipowers/continuous-mode.owner" ] \
+  && ok 'SubagentStop does not claim $OWNER when unclaimed' \
+  || bad 'SubagentStop hijacked $OWNER'
+[ "$(cat "$REPO/.omnipowers/continuous-gate.last" 2>/dev/null)" = "parent-marker-state" ] \
+  && ok 'SubagentStop does not touch parent $MARKER' \
+  || bad 'SubagentStop altered parent $MARKER'
+rm -f "$REPO/.omnipowers/continuous-gate.last"
 
+# 3. Arm sentinel with one open item; run from .agents/ cwd as Antigravity does
 out_block="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
 rc_block=$?
 [ "$rc_block" = 0 ] && ok "Antigravity gate exits 0 on block" || bad "Antigravity gate exited $rc_block"
@@ -38,61 +48,147 @@ assert_contains "$out_block" 'unmet: fix login timeout' "Antigravity gate includ
 [ "$(cat "$REPO/.omnipowers/continuous-mode.owner" 2>/dev/null)" = "conv-a" ] \
   && ok "claims conversationId ownership" || bad "failed to record conversationId owner"
 
-# 3.Gate's own .agents/hooks.json & checkpoint.sh are not flagged as uncommitted work
-assert_not_contains "$out_block" 'uncommitted in repo: \.agents' "gate files do not trigger uncommitted finding"
+# 4. Gate's own .agents/hooks.json, checkpoint.sh, and .claude/settings.json are not flagged
+mkdir -p "$REPO/.claude"
+printf '{"hooks":{}}\n' > "$REPO/.claude/settings.json"
+rep_exempt="$(cd "$REPO" && bash "$CKPT")"
+assert_not_contains "$rep_exempt" 'uncommitted in repo:' "gate and .claude/settings.json files do not trigger uncommitted finding"
+rm -rf "$REPO/.claude"
 
-# 4. block_once prevents infinite loop on identical finding state
+# 5. block_once releases second identical stop AND deletes $MARKER so a third (new turn) stop blocks again
 out_repeat="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
 [ "$out_repeat" = '{"decision":"stop"}' ] && ok "block_once releases second identical stop" || bad "block_once did not release: $out_repeat"
+[ ! -f "$REPO/.omnipowers/continuous-gate.last" ] && ok 'block_once deletes $MARKER on release' || bad 'block_once left stale $MARKER'
+out_new_turn="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_new_turn" '"decision":[[:space:]]*"continue"' 'subsequent turn does not coast on stale $MARKER'
+
+# 5b. Further edits in the same file/directory produce a fresh state hash and block again
+mkdir -p "$REPO/src"
+printf 'line 1\n' > "$REPO/src/work.txt"
+git -C "$REPO" add src/work.txt && git -C "$REPO" commit -qm "add work.txt"
+rm -f "$REPO/.omnipowers/continuous-gate.last"
+printf 'line 1\nedit A\n' > "$REPO/src/work.txt"
+out_edit_a="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_edit_a" '"decision":[[:space:]]*"continue"' "first dirty state blocks"
+printf 'line 1\nedit A\nedit B — much longer content\n' > "$REPO/src/work.txt"
+out_edit_b="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_edit_b" '"decision":[[:space:]]*"continue"' "further edit in same file produces fresh digest and blocks"
+git -C "$REPO" checkout -q -- src/work.txt
 rm -f "$REPO/.omnipowers/continuous-gate.last"
 
-# 5. Another conversationId is ignored
+# 6. Another conversationId is ignored
 out_other="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-b","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
 [ "$out_other" = '{"decision":"stop"}' ] && ok "foreign conversationId is allowed to stop" || bad "foreign conversationId blocked: $out_other"
 
-# 6. Background tasks still running (fullyIdle: false) or USER_CANCELED are allowed through
+# 7. Antigravity hooks.md compliance: MAX_INVOCATIONS, MAX_FORCED_INVOCATIONS, MAX_TOKEN_BUDGET_EXCEEDED,
+#    ERROR, USER_CANCELED, TERMINAL_STEP_TYPE, TERMINAL_CUSTOM_HOOK, INJECTED_RESPONSE, and fullyIdle=false all stop
 out_busy="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":false}' | bash ./hooks/checkpoint.sh --gate)"
 [ "$out_busy" = '{"decision":"stop"}' ] && ok "fullyIdle=false lets agent await tracked background work" || bad "fullyIdle=false blocked: $out_busy"
 
-out_cancel="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"USER_CANCELED","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
-[ "$out_cancel" = '{"decision":"stop"}' ] && ok "USER_CANCELED is never overridden" || bad "USER_CANCELED blocked: $out_cancel"
+for tr in MAX_INVOCATIONS MAX_FORCED_INVOCATIONS MAX_TOKEN_BUDGET_EXCEEDED ERROR USER_CANCELED TERMINAL_STEP_TYPE TERMINAL_CUSTOM_HOOK INJECTED_RESPONSE error max_steps_exceeded; do
+  out_tr="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"%s","fullyIdle":true}' "$tr" | bash ./hooks/checkpoint.sh --gate)"
+  if [ "$out_tr" != '{"decision":"stop"}' ]; then
+    bad "terminationReason=$tr was blocked: $out_tr"
+  fi
+done
+ok "all non-normal Antigravity terminationReason values (including MAX_INVOCATIONS) stop immediately"
 
-# 6b. The documented normal finish (model_stop) is gated; error / max_steps stop
+# 7b. Large (>20KB) stdin payload and top-level JSON parsing accuracy
+rm -f "$REPO/.omnipowers/continuous-gate.last"
+big_pad="$(python3 -c 'print("x" * 22000)')"
+out_big="$(cd "$REPO/.agents" && printf '{"lastUserInput":"%s","conversationId":"conv-a","terminationReason":"MAX_INVOCATIONS","fullyIdle":true}' "$big_pad" | bash ./hooks/checkpoint.sh --gate)"
+[ "$out_big" = '{"decision":"stop"}' ] && ok "full stdin >16KB parsed without truncation" || bad ">16KB stdin failed: $out_big"
+
+# 7c. Documented normal finish (model_stop) is gated; outside-repo cwd resolves via script path
 rm -f "$REPO/.omnipowers/continuous-gate.last"
 out_model="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"model_stop","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
 assert_contains "$out_model" '"decision":[[:space:]]*"continue"' "terminationReason=model_stop is gated"
-out_err="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"error","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
-[ "$out_err" = '{"decision":"stop"}' ] && ok "terminationReason=error stops" || bad "error blocked: $out_err"
-out_max="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"max_steps_exceeded","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
-[ "$out_max" = '{"decision":"stop"}' ] && ok "terminationReason=max_steps_exceeded stops" || bad "max_steps blocked: $out_max"
 
-# 6c. Run from a directory outside the repo: the script finds the project by its own location
 rm -f "$REPO/.omnipowers/continuous-gate.last"
 out_far="$(cd "$TMP_DIR" && printf '{"conversationId":"conv-a","terminationReason":"model_stop","fullyIdle":true}' | bash "$REPO/.agents/hooks/checkpoint.sh" --gate)"
 assert_contains "$out_far" 'unmet: fix login timeout' "gate resolves the project from its own path when cwd is outside it"
 
-# 7. Claude Code protocol still works (session_id -> exit 2 + stderr)
+# 8. Claude Code protocol still works even if user text mentions "conversationId"
 rm -f "$REPO/.omnipowers/continuous-mode.owner" "$REPO/.omnipowers/continuous-gate.last"
-claude_err="$(cd "$REPO" && printf '{"session_id":"sess-1"}' | bash "$CKPT" --gate 2>&1 >/dev/null)"
+claude_err="$(cd "$REPO" && printf '{"session_id":"sess-1","prompt":"check conversationId field"}' | bash "$CKPT" --gate 2>&1 >/dev/null)"
 rc_claude=$?
-[ "$rc_claude" = 2 ] && ok "Claude Code gate still exits 2" || bad "Claude Code gate exited $rc_claude"
-assert_contains "$claude_err" 'unmet: fix login timeout' "Claude Code gate still writes findings to stderr"
+[ "$rc_claude" = 2 ] && ok "Claude Code gate exits 2 and ignores nested/string conversationId text" || bad "Claude Code gate exited $rc_claude"
+assert_contains "$claude_err" 'unmet: fix login timeout' "Claude Code gate writes findings to stderr"
 
-# 8. Content checks on installing-the-gate.md (en & zh-CN)
+# 9. Local commits do NOT trigger unpushed/no-upstream by default; require_push=1 enables check #2
+#    (Repo currently has 1 unpushed local commit "add work.txt")
+rep_local="$(cd "$REPO" && bash "$CKPT")"
+assert_not_contains "$rep_local" 'unpushed in repo' "local commits are not flagged as unpushed by default"
+
+printf 'goal=fix login timeout\nrequire_push = 1   # explicit push policy\n- [ ] fix login timeout\n' > "$REPO/.omnipowers/continuous-mode"
+rep_push="$(cd "$REPO" && bash "$CKPT")"
+assert_contains "$rep_push" 'unpushed in repo: 1 commit' "require_push=1 enables unpushed check and strips inline # comment"
+git -C "$REPO" push -q origin HEAD
+
+# 10. --gate auto-allows when all acceptance items are checked (- [x], UNMET == 0) per SKILL.md:90
+rm -f "$REPO/.omnipowers/continuous-mode.owner" "$REPO/.omnipowers/continuous-gate.last"
+printf 'goal=deliver feature\n- [x] feature landed\n' > "$REPO/.omnipowers/continuous-mode"
+printf 'untracked_note\n' > "$REPO/notes_extra.txt"
+out_delivered="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+[ "$out_delivered" = '{"decision":"stop"}' ] && ok "gate auto-allows when all acceptance items are checked (- [x])" || bad "gate blocked after all items checked: $out_delivered"
+rm -f "$REPO/notes_extra.txt"
+
+# 11. Sentinel deadline= support (expired deadline reports in report mode and allows stop in --gate)
+printf 'goal=timed run\ndeadline=2020-01-01T00:00Z # past UTC\n- [ ] long backlog item\n' > "$REPO/.omnipowers/continuous-mode"
+rep_dl="$(cd "$REPO" && bash "$CKPT")"
+assert_contains "$rep_dl" 'deadline passed: 2020-01-01T00:00Z' "report mode surfaces passed deadline"
+out_dl_gate="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+[ "$out_dl_gate" = '{"decision":"stop"}' ] && ok "expired deadline allows stop in --gate mode" || bad "expired deadline blocked stop: $out_dl_gate"
+
+# 12. Worktree sentinel discovery via --git-common-dir
+WT_DIR="$TMP_DIR/wt-feature"
+git -C "$REPO" worktree add -q -b wt-branch "$WT_DIR"
+printf 'goal=worktree goal\n- [ ] finish wt item\n' > "$REPO/.omnipowers/continuous-mode"
+rep_wt="$(cd "$WT_DIR" && bash "$CKPT")"
+assert_contains "$rep_wt" 'unmet: finish wt item' "linked worktree discovers sentinel from common repo root"
+git -C "$REPO" worktree remove -f "$WT_DIR"
+
+# 13. Check #3: JS/TS and Python untracked referenced files + root Rust mod
+printf "import { runHelper } from './js_untracked_mod';\nexport function entryMain() { return runHelper(); }\n" > "$REPO/src/app.ts"
+printf "from pkg import py_untracked_helper\n" > "$REPO/src/app.py"
+printf "pub mod rs_root_mod;\n" > "$REPO/lib.rs"
+git -C "$REPO" add src/app.ts src/app.py lib.rs && git -C "$REPO" commit -qm "commit importers"
+
+printf "export function runHelper() { return 1; }\n" > "$REPO/src/js_untracked_mod.ts"
+printf "def call_it(): return 2\n" > "$REPO/src/py_untracked_helper.py"
+printf "pub fn root_fn() {}\n" > "$REPO/rs_root_mod.rs"
+printf 'goal=check untracked imports\n- [x] done\n' > "$REPO/.omnipowers/continuous-mode"
+rep_untracked="$(cd "$REPO" && bash "$CKPT")"
+assert_contains "$rep_untracked" 'untracked but referenced by committed code: src/js_untracked_mod\.ts' "detects untracked TS module imported by committed TS"
+assert_contains "$rep_untracked" 'untracked but referenced by committed code: src/py_untracked_helper\.py' "detects untracked Python module imported via from-import"
+assert_contains "$rep_untracked" 'untracked but referenced by committed code: rs_root_mod\.rs' "detects untracked root Rust module (d='.' fix)"
+rm -f "$REPO/src/js_untracked_mod.ts" "$REPO/src/py_untracked_helper.py" "$REPO/rs_root_mod.rs"
+
+# 14. Check #5: diff-only symbol extraction, private-helper exclusion, and non-test filename accuracy
+printf 'pub fn preexisting_unreferenced() {}\n' > "$REPO/src/latest.rs"
+git -C "$REPO" add src/latest.rs && git -C "$REPO" commit -qm "pre-existing symbol before base"
+base_sha="$(git -C "$REPO" rev-parse HEAD)"
+
+cat >> "$REPO/src/latest.rs" <<'EOF'
+fn private_helper_used() -> i32 { 42 }
+pub fn unused_symbol_xyz() -> i32 { private_helper_used() }
+EOF
+git -C "$REPO" add src/latest.rs && git -C "$REPO" commit -qm "add private helper + unused public fn"
+
+printf 'goal=ship lib\nbase = %s   # base commit with inline comment\n- [ ] finish wiring\n' "$base_sha" > "$REPO/.omnipowers/continuous-mode"
+rep_open="$(cd "$REPO" && bash "$CKPT")"
+assert_not_contains "$rep_open" 'defined but never referenced' "skips symbol scan while acceptance items remain open"
+
+printf 'goal=ship lib\nbase = %s   # base commit with inline comment\n- [x] finish wiring\n' "$base_sha" > "$REPO/.omnipowers/continuous-mode"
+rep_done="$(cd "$REPO" && bash "$CKPT")"
+assert_contains "$rep_done" 'defined but never referenced outside src/latest\.rs: unused_symbol_xyz' "flags added unused exported symbol even in file named latest.rs"
+assert_not_contains "$rep_done" 'preexisting_unreferenced' 'Check #5 ignores symbols that existed at $BASE (diff-only)'
+assert_not_contains "$rep_done" 'private_helper_used' "Check #5 ignores non-exported private helpers called inside the same file"
+
+# 15. Content checks on installing-the-gate.md (en & zh-CN)
 en_gate="$(cat "$OMNIPOWERS_ROOT/skills/en/continuous-work-mode/installing-the-gate.md")"
 zh_gate="$(cat "$OMNIPOWERS_ROOT/skills/zh-CN/continuous-work-mode/installing-the-gate.md")"
 assert_contains "$en_gate" '\.agents/hooks\.json' "en installing-the-gate documents .agents/hooks.json"
 assert_contains "$zh_gate" '\.agents/hooks\.json' "zh-CN installing-the-gate documents .agents/hooks.json"
-
-# 9. Expensive symbol scan is skipped while UNMET > 0, and runs once UNMET == 0
-printf 'pub fn unused_symbol_xyz() {}\n' > "$REPO/lib.rs"
-git -C "$REPO" add lib.rs && git -C "$REPO" commit -qm "add unreferenced symbol"
-base_sha="$(git -C "$REPO" rev-parse HEAD~1)"
-printf 'goal=ship lib\nbase=%s\n- [ ] finish wiring\n' "$base_sha" > "$REPO/.omnipowers/continuous-mode"
-rep_open="$(cd "$REPO" && bash "$CKPT")"
-assert_not_contains "$rep_open" 'defined but never referenced' "skips whole-repo symbol scan while acceptance items remain open"
-printf 'goal=ship lib\nbase=%s\n- [x] finish wiring\n' "$base_sha" > "$REPO/.omnipowers/continuous-mode"
-rep_done="$(cd "$REPO" && bash "$CKPT")"
-assert_contains "$rep_done" 'defined but never referenced.*unused_symbol_xyz' "runs symbol scan once acceptance items reach 0"
 
 summary

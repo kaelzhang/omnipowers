@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """fitness.py — skill fitness review tooling for omnipowers.
 
-Wraps the official Anthropic skill-creator eval harness (EXTERNAL dependency,
-not vendored). Point SKILLCREATOR_HOME at a clone of
-https://github.com/anthropics/skills (default: ~/Sources/harness/anthropic-skills).
-
 Commands:
   triggers --skill NAME --eval-set FILE [--runs N] [--model M]
-      Trigger fitness for one skill: runs the harness's run_eval.py against an
-      eval set of queries labelled should_trigger true/false, then summarizes
-      precision/recall. Uses `claude -p` under the hood (needs an authenticated CLI).
+      Trigger fitness for one skill: plants all collection descriptions as
+      competitive synthetic commands in a clean-room scratch/fixture directory,
+      runs headless `claude -p`, and summarizes trigger precision/recall.
   validate
-      Structural validation of every skill via the harness's quick_validate.py.
+      Structural validation of every skill via `quick_validate.py` from the
+      external Anthropic skill-creator harness (SKILLCREATOR_HOME, default
+      ~/Sources/harness/anthropic-skills).
+  round
+      Full fitness review: preflight CLI, ensure global skills are uninstalled,
+      run trigger evals, then run behavioral A/B compliance evals.
 
 Eval sets are maintained OUTSIDE this repo (they are dev data, not product);
 pass their path explicitly or set OMNIPOWERS_FITNESS_ROOT.
@@ -22,8 +23,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import uuid
+from typing import Any, Dict, Iterable, List, Optional
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 SKILLS_DIR = os.path.join(REPO, "skills", "en")
@@ -34,37 +40,255 @@ def harness_dir() -> str:
         "~/Sources/harness/anthropic-skills"
     )
     sc = os.path.join(home, "skills", "skill-creator")
-    if not os.path.isfile(os.path.join(sc, "scripts", "run_eval.py")):
+    if not os.path.isfile(os.path.join(sc, "scripts", "quick_validate.py")):
         sys.exit(
-            f"fitness.py: harness not found under {home} — clone "
+            f"fitness.py: quick_validate.py not found under {home} — clone "
             "https://github.com/anthropics/skills and/or set SKILLCREATOR_HOME"
         )
     return sc
 
 
+def _parse_frontmatter_text(text: str) -> Dict[str, str]:
+    """Pure-stdlib YAML frontmatter reader supporting quotes, escapes, and block scalars."""
+    norm = text.replace("\r\n", "\n")
+    if not norm.startswith("---\n"):
+        return {}
+    end = norm.find("\n---\n", 4)
+    if end == -1:
+        if norm.endswith("\n---"):
+            end = len(norm) - 4
+        else:
+            return {}
+    lines = norm[4:end].split("\n")
+    out: Dict[str, str] = {}
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            i += 1
+            continue
+        m = re.match(r"^([A-Za-z_][\w-]*):[ \t]*(.*)$", line)
+        if not m:
+            i += 1
+            continue
+        key, rest = m.group(1), m.group(2)
+        i += 1
+        rstrip = rest.strip()
+
+        # Block scalar: |, |-, |+, >, >-, >+
+        bm = re.match(r"^([|>])([+-]?|\d+[+-]?|[+-]\d+)?(?:\s+#.*)?$", rstrip)
+        if bm:
+            style = bm.group(1)
+            chomp_spec = bm.group(2) or ""
+            chomp = "-" if "-" in chomp_spec else ("+" if "+" in chomp_spec else "clip")
+            block_lines: List[str] = []
+            indent: Optional[int] = None
+            while i < len(lines):
+                bl = lines[i]
+                if bl.strip() == "":
+                    block_lines.append("")
+                    i += 1
+                    continue
+                lead = len(bl) - len(bl.lstrip(" "))
+                if lead == 0:
+                    break
+                if indent is None:
+                    indent = lead
+                if lead < indent:
+                    break
+                block_lines.append(bl[indent:])
+                i += 1
+            if style == "|":
+                val = "\n".join(block_lines)
+            else:
+                paragraphs: List[str] = []
+                cur_para: List[str] = []
+                for bl in block_lines:
+                    if bl == "":
+                        if cur_para:
+                            paragraphs.append(" ".join(cur_para))
+                            cur_para = []
+                        paragraphs.append("")
+                    else:
+                        cur_para.append(bl.strip())
+                if cur_para:
+                    paragraphs.append(" ".join(cur_para))
+                # Fold blank-line separators into paragraph breaks
+                rebuilt: List[str] = []
+                idx_p = 0
+                while idx_p < len(paragraphs):
+                    if paragraphs[idx_p] == "":
+                        rebuilt.append("")
+                    else:
+                        rebuilt.append(paragraphs[idx_p])
+                    idx_p += 1
+                val = "\n".join(rebuilt)
+                val = re.sub(r"([^\n])\n\n([^\n])", r"\1\n\2", val)
+            if chomp == "-":
+                val = val.rstrip("\n")
+            elif chomp == "clip":
+                val = (val.rstrip("\n") + "\n") if val.strip() else ""
+            out[key] = val.strip() if chomp == "-" else val.rstrip("\n")
+            continue
+
+        # Double-quoted scalar (possibly spanning lines)
+        if rstrip.startswith('"'):
+            acc = rstrip[1:]
+            buf: List[str] = []
+            closed = False
+            while True:
+                j = 0
+                while j < len(acc):
+                    ch = acc[j]
+                    if ch == "\\" and j + 1 < len(acc):
+                        nxt = acc[j + 1]
+                        esc_map = {'"': '"', "\\": "\\", "n": "\n", "t": "\t", "r": "\r"}
+                        buf.append(esc_map.get(nxt, nxt))
+                        j += 2
+                        continue
+                    if ch == '"':
+                        closed = True
+                        break
+                    buf.append(ch)
+                    j += 1
+                if closed or i >= len(lines):
+                    break
+                buf.append(" ")
+                acc = lines[i].strip()
+                i += 1
+            out[key] = "".join(buf)
+            continue
+
+        # Single-quoted scalar (possibly spanning lines; '' -> ')
+        if rstrip.startswith("'"):
+            acc = rstrip[1:]
+            buf = []
+            closed = False
+            while True:
+                j = 0
+                while j < len(acc):
+                    if acc[j] == "'":
+                        if j + 1 < len(acc) and acc[j + 1] == "'":
+                            buf.append("'")
+                            j += 2
+                            continue
+                        closed = True
+                        break
+                    buf.append(acc[j])
+                    j += 1
+                if closed or i >= len(lines):
+                    break
+                buf.append(" ")
+                acc = lines[i].strip()
+                i += 1
+            out[key] = "".join(buf)
+            continue
+
+        # Plain unquoted scalar (with optional indented continuation lines)
+        parts = [re.sub(r"\s+#.*$", "", rstrip)]
+        while i < len(lines):
+            nl = lines[i]
+            if not nl.strip() or not nl.startswith((" ", "\t")):
+                break
+            if re.match(r"^[A-Za-z_][\w-]*:[ \t]", nl.strip()):
+                break
+            parts.append(re.sub(r"\s+#.*$", "", nl.strip()))
+            i += 1
+        out[key] = " ".join(p for p in parts if p).strip()
+    return out
+
+
+def _read_frontmatter(path: str) -> Dict[str, str]:
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    parsed = _parse_frontmatter_text(text)
+    if parsed:
+        return parsed
+    norm = text.replace("\r\n", "\n")
+    if norm.startswith("---\n"):
+        end = norm.find("\n---\n", 4)
+        if end != -1:
+            try:
+                import yaml  # type: ignore[import-untyped]
+                data = yaml.safe_load(norm[4:end])
+                if isinstance(data, dict):
+                    return {str(k): str(v if v is not None else "").strip() for k, v in data.items()}
+            except Exception:  # noqa: BLE001
+                pass
+    return {}
+
+
+def _event_triggers_skill(event: Dict[str, Any], accept_names: Iterable[str]) -> bool:
+    """Return True ONLY when an assistant tool_use invokes an accepted synthetic command."""
+    if not isinstance(event, dict) or event.get("type") != "assistant":
+        return False
+    accept_set = set(accept_names)
+    if not accept_set:
+        return False
+    msg = event.get("message")
+    if not isinstance(msg, dict):
+        return False
+    content = msg.get("content")
+    if not isinstance(content, list):
+        return False
+    for block in content:
+        if not isinstance(block, dict) or block.get("type") != "tool_use":
+            continue
+        bname = block.get("name") or ""
+        inp = block.get("input")
+        if not isinstance(inp, dict):
+            inp = {}
+        if bname in {"Skill", "SlashCommand"}:
+            for key in ("skill", "command", "name"):
+                raw = inp.get(key)
+                if not isinstance(raw, str) or not raw.strip():
+                    continue
+                tok = raw.strip().split()[0].lstrip("/")
+                if ":" in tok:
+                    tok = tok.split(":")[-1]
+                if tok.endswith(".md"):
+                    tok = tok[:-3]
+                if tok in accept_set:
+                    return True
+        elif bname == "Read":
+            fp = inp.get("file_path") or inp.get("path") or ""
+            if isinstance(fp, str) and fp.strip():
+                norm_fp = os.path.normpath(fp.strip()).replace("\\", "/")
+                for target in accept_set:
+                    rel = f".claude/commands/{target}.md"
+                    if norm_fp == rel or norm_fp.endswith("/" + rel):
+                        return True
+    return False
+
+
+def _compute_trigger_metrics(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    rows_v = [r for r in rows if r.get("pass") is not None]
+    tp = sum(1 for r in rows_v if r["should_trigger"] and r["triggered"])
+    fp = sum(1 for r in rows_v if not r["should_trigger"] and r["triggered"])
+    fn = sum(1 for r in rows_v if r["should_trigger"] and not r["triggered"])
+    precision: Optional[float] = (tp / (tp + fp)) if (tp + fp) > 0 else None
+    recall: Optional[float] = (tp / (tp + fn)) if (tp + fn) > 0 else None
+    return {
+        "valid_count": len(rows_v),
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "precision": precision,
+        "recall": recall,
+    }
+
+
 def _run_one_trigger(query: str, description: str, skill_name: str, timeout: int, model: str,
-                     fixture_dir: str = "", accept: list | None = None) -> bool:
+                     fixture_dir: str = "", accept: list | None = None) -> Optional[bool]:
     """One clean-room trigger run: does the DESCRIPTION get the model to invoke
     the synthetic command for this query?
-
-    Protocol (adapted from the skill-creator harness): an empty scratch project
-    carries ONE synthetic command whose body is the description under test; we
-    run `claude -p <query>` and scan the WHOLE stream for a Skill/SlashCommand
-    tool_use naming it. We deliberately do NOT require the first tool to be
-    Skill — current models explore first (Bash/Read) and invoke the skill
-    after, which the harness's first-tool criterion miscounts as no-trigger.
     """
-    import tempfile, shutil, uuid
+    import time as _t
     salt = uuid.uuid4().hex[:8]
-    # Chain-aware acceptance: a trigger counts when ANY accepted skill fires
-    # (default: only the skill under test). Lets a bug-phrased query legitimately
-    # route to the debugging sibling per the collection's own designed flow.
     accept_names = [f"{s}-skill-{salt}" for s in (accept or [skill_name])]
-    clean_name = f"{skill_name}-skill-{salt}"
     scratch = tempfile.mkdtemp(prefix="omnipowers_fitness_")
     try:
-        # v2: seed the scratch with a fixture project so repo-contextual queries
-        # are ecologically plausible ("add a toggle" needs a codebase to exist).
         if fixture_dir:
             shutil.copytree(fixture_dir, scratch, dirs_exist_ok=True)
             setup = os.path.join(scratch, "setup.sh")
@@ -74,99 +298,89 @@ def _run_one_trigger(query: str, description: str, skill_name: str, timeout: int
                 os.unlink(setup)
         cdir = os.path.join(scratch, ".claude", "commands")
         os.makedirs(cdir, exist_ok=True)
-        # Plant the WHOLE collection's descriptions as synthetic commands, not
-        # just the skill under test: with a single candidate, every query grabs
-        # the only tool available and precision reads falsely low. Competition
-        # lets negatives route to their true home.
         for other in sorted(os.listdir(SKILLS_DIR)):
             sk_md = os.path.join(SKILLS_DIR, other, "SKILL.md")
             if not os.path.isfile(sk_md):
                 continue
-            d = ""
-            with open(sk_md, encoding="utf-8") as f:
-                for line in f:
-                    if line.startswith("description:"):
-                        d = line.split(":", 1)[1].strip().strip('"')
-                        break
+            d = _read_frontmatter(sk_md).get("description", "").strip()
             if other == skill_name:
-                d = description  # allow --description-style overrides later
+                d = description
             name = f"{other}-skill-{salt}"
             indented = "\n  ".join(d.split("\n"))
             with open(os.path.join(cdir, f"{name}.md"), "w", encoding="utf-8") as f:
                 f.write(f"---\ndescription: |\n  {indented}\n---\n\n# {other}\n\n"
                         f"This skill handles: {d}\n")
-        cmd = ["claude", "-p", query, "--output-format", "stream-json",
-               "--verbose", "--include-partial-messages"]
+        cmd = [
+            "claude", "-p", query,
+            "--output-format", "stream-json",
+            "--verbose",
+            "--setting-sources", "project",
+            "--max-turns", "6",
+        ]
         if model:
             cmd += ["--model", model]
         env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 cwd=scratch, env=env, text=True)
-        import time as _t
         deadline = _t.time() + timeout
         saw_assistant = False
         try:
+            assert proc.stdout is not None
             for line in proc.stdout:
                 if _t.time() > deadline:
                     break
                 line = line.strip()
                 if not line:
                     continue
-                if '"type": "assistant"' in line or '"type":"assistant"' in line:
-                    saw_assistant = True
-                # A limit/error result poisons the run even when assistant events
-                # were emitted (usage-limit replies arrive AS assistant messages).
-                if '"type": "result"' in line or '"type":"result"' in line:
-                    try:
-                        res = json.loads(line)
-                        if res.get("is_error") or res.get("api_error_status") or \
-                           "limit" in str(res.get("result", "")).lower()[:200]:
-                            return None
-                    except Exception:
-                        pass
-                if not any(n in line for n in accept_names):
-                    continue
-                # Both the init/system event AND an early user event list EVERY
-                # planted command — matching a listing would count as invocation.
-                # Only an assistant tool_use naming the command is a trigger.
                 try:
                     e = json.loads(line)
                 except Exception:
                     continue
-                if e.get("type") == "assistant" and '"tool_use"' in line:
-                    return True
-            # A run with NO assistant events at all is an errored run (auth/rate
-            # failure), not a non-trigger — report it as invalid, never as False.
+                if not isinstance(e, dict):
+                    continue
+                etype = e.get("type")
+                if etype == "assistant":
+                    saw_assistant = True
+                    if _event_triggers_skill(e, accept_names):
+                        return True
+                elif etype == "result":
+                    if e.get("is_error") or e.get("api_error_status") or \
+                       "limit" in str(e.get("result", "")).lower()[:200]:
+                        return None
             return False if saw_assistant else None
         except Exception:
             return None
         finally:
             proc.kill()
+            proc.wait()
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _skill_installed_anywhere(skill_name: str) -> bool:
+    for root in ("~/.claude/skills", "~/.agents/skills"):
+        if os.path.exists(os.path.join(os.path.expanduser(root), skill_name)):
+            return True
+    return False
 
 
 def cmd_triggers(args) -> int:
     from concurrent.futures import ThreadPoolExecutor
     skill_path = os.path.join(SKILLS_DIR, args.skill)
-    if not os.path.isfile(os.path.join(skill_path, "SKILL.md")):
+    skill_md_path = os.path.join(skill_path, "SKILL.md")
+    if not os.path.isfile(skill_md_path):
         sys.exit(f"fitness.py: no such skill: {args.skill}")
     eval_set = args.eval_set or os.path.join(
         os.environ.get("OMNIPOWERS_FITNESS_ROOT", ""), args.skill, "triggers.json"
     )
     if not os.path.isfile(eval_set):
         sys.exit(f"fitness.py: eval set not found: {eval_set}")
-    if os.path.isdir(os.path.expanduser("~/.claude/skills/" + args.skill)):
+    if _skill_installed_anywhere(args.skill):
         print(f"[fitness] WARNING: {args.skill} is installed globally — it will "
-              f"shadow the synthetic command. Run `make uninstall` first.", file=sys.stderr)
+              'shadow the synthetic command. Run `make uninstall TARGETS="claude codex antigravity"` first.',
+              file=sys.stderr)
 
-    # description from frontmatter
-    desc = ""
-    with open(os.path.join(skill_path, "SKILL.md"), encoding="utf-8") as f:
-        for line in f:
-            if line.startswith("description:"):
-                desc = line.split(":", 1)[1].strip().strip('"')
-                break
+    desc = _read_frontmatter(skill_md_path).get("description", "").strip()
     if not desc:
         sys.exit("fitness.py: no description frontmatter found")
 
@@ -177,17 +391,23 @@ def cmd_triggers(args) -> int:
         os.path.dirname(os.path.dirname(os.path.abspath(eval_set))), "fixtures"
     )
 
-    def eval_case(c):
+    # Validate all fixture paths upfront before warmup or spawning worker threads.
+    case_fixtures: List[str] = []
+    for c in cases:
         fx = ""
         if c.get("fixture"):
             fx = os.path.join(fixtures_root, c["fixture"])
             if not os.path.isdir(fx):
                 sys.exit(f"fitness.py: fixture not found: {fx}")
+        case_fixtures.append(fx)
+
+    def eval_case(item):
+        c, fx = item
         hits = valid = invalid = 0
         for _ in range(args.runs):
             r = _run_one_trigger(c["query"], desc, args.skill, args.timeout, args.model, fx,
                                  c.get("accept"))
-            if r is None:  # errored run — retry once, then count as invalid
+            if r is None:
                 r = _run_one_trigger(c["query"], desc, args.skill, args.timeout, args.model, fx,
                                      c.get("accept"))
             if r is None:
@@ -205,15 +425,16 @@ def cmd_triggers(args) -> int:
                 "trigger_rate": rate, "triggered": triggered,
                 "pass": triggered == c["should_trigger"], "invalid_runs": invalid}
 
-    # Warmup: one serial call refreshes an expired OAuth token BEFORE the
-    # parallel batch — N workers racing a refresh invalidate each other and
-    # every later run errors out as a silent non-trigger.
-    subprocess.run(["claude", "-p", "Reply OK", "--output-format", "json"],
-                   capture_output=True, timeout=90,
-                   env={k: v for k, v in os.environ.items() if k != "CLAUDECODE"})
+    if not getattr(args, "skip_warmup", False):
+        with tempfile.TemporaryDirectory(prefix="omnipowers_warm_") as warm_dir:
+            subprocess.run(
+                ["claude", "-p", "Reply OK", "--output-format", "json", "--setting-sources", "project"],
+                cwd=warm_dir, capture_output=True, timeout=90,
+                env={k: v for k, v in os.environ.items() if k != "CLAUDECODE"},
+            )
 
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
-        rows = list(ex.map(eval_case, cases))
+        rows = list(ex.map(eval_case, zip(cases, case_fixtures)))
 
     for r in rows:
         mark = "PASS" if r["pass"] else ("FAIL" if r["pass"] is False else "INVALID")
@@ -224,15 +445,23 @@ def cmd_triggers(args) -> int:
     if n_invalid:
         print(f"\n[fitness] {args.skill}: {n_invalid} query(ies) INVALID (errored runs) — "
               f"metrics below exclude them; rerun after checking CLI auth", file=sys.stderr)
-    rows_v = [r for r in rows if r["pass"] is not None]
-    tp = sum(1 for r in rows_v if r["should_trigger"] and r["triggered"])
-    fp = sum(1 for r in rows_v if not r["should_trigger"] and r["triggered"])
-    fn = sum(1 for r in rows_v if r["should_trigger"] and not r["triggered"])
-    p = tp / (tp + fp) if tp + fp else 1.0
-    rc = tp / (tp + fn) if tp + fn else 1.0
-    print(f"\n[fitness] {args.skill}: trigger precision={p:.2f} recall={rc:.2f} (tp={tp} fp={fp} fn={fn})")
-    print(json.dumps({"skill": args.skill, "results": rows}, ensure_ascii=False))
-    return 0
+
+    metrics = _compute_trigger_metrics(rows)
+    p, rc = metrics["precision"], metrics["recall"]
+    tp, fp, fn = metrics["tp"], metrics["fp"], metrics["fn"]
+    p_str = "n/a" if p is None else f"{p:.2f}"
+    rc_str = "n/a" if rc is None else f"{rc:.2f}"
+    print(f"\n[fitness] {args.skill}: trigger precision={p_str} recall={rc_str} (tp={tp} fp={fp} fn={fn})")
+    print(json.dumps({
+        "skill": args.skill,
+        "precision": p,
+        "recall": rc,
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "results": rows,
+    }, ensure_ascii=False))
+    return 1 if metrics["valid_count"] == 0 else 0
 
 
 def cmd_validate(args) -> int:
@@ -256,25 +485,23 @@ def cmd_validate(args) -> int:
 
 
 def preflight_cli(model: str = "") -> tuple[bool, str]:
-    """One cheap `claude -p` call to prove the CLI can actually reach the API.
-
-    Without this, an expired OAuth token turns a whole review round into pages of
-    silently INVALID runs that look like a protocol bug. Returns (ok, detail).
-    """
-    import tempfile
-    scratch = tempfile.mkdtemp(prefix="omnipowers_preflight_")
-    cmd = ["claude", "-p", "reply with the single word ok",
-           "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
+    """One cheap `claude -p` call to prove the CLI can actually reach the API."""
+    cmd = [
+        "claude", "-p", "reply with the single word ok",
+        "--output-format", "stream-json", "--verbose",
+        "--setting-sources", "project", "--max-turns", "2",
+    ]
     if model:
         cmd += ["--model", model]
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
-    try:
-        proc = subprocess.run(cmd, cwd=scratch, env=env, capture_output=True,
-                              text=True, timeout=120)
-    except FileNotFoundError:
-        return False, "`claude` CLI not found on PATH"
-    except subprocess.TimeoutExpired:
-        return False, "`claude` CLI timed out on a trivial prompt"
+    with tempfile.TemporaryDirectory(prefix="omnipowers_preflight_") as scratch:
+        try:
+            proc = subprocess.run(cmd, cwd=scratch, env=env, capture_output=True,
+                                  text=True, timeout=120)
+        except FileNotFoundError:
+            return False, "`claude` CLI not found on PATH"
+        except subprocess.TimeoutExpired:
+            return False, "`claude` CLI timed out on a trivial prompt"
     for line in (proc.stdout or "").splitlines():
         try:
             e = json.loads(line)
@@ -289,13 +516,31 @@ def preflight_cli(model: str = "") -> tuple[bool, str]:
     return False, "no result event from the CLI"
 
 
-def _skills_installed() -> list:
-    root = os.path.expanduser("~/.claude/skills")
-    if not os.path.isdir(root):
+def _skills_installed() -> List[str]:
+    if not os.path.isdir(SKILLS_DIR):
         return []
-    ours = {d for d in os.listdir(SKILLS_DIR)
-            if os.path.isfile(os.path.join(SKILLS_DIR, d, "SKILL.md"))}
-    return sorted(ours & set(os.listdir(root)))
+    ours = {
+        d for d in os.listdir(SKILLS_DIR)
+        if os.path.isfile(os.path.join(SKILLS_DIR, d, "SKILL.md"))
+    }
+    found: set[str] = set()
+    for root in ("~/.claude/skills", "~/.agents/skills"):
+        exp = os.path.expanduser(root)
+        if os.path.isdir(exp):
+            found |= (ours & set(os.listdir(exp)))
+    return sorted(found)
+
+
+def _skill_dir_md_bytes(skill_dir: str) -> int:
+    total = 0
+    for dp, _dirs, files in os.walk(skill_dir):
+        for fn in files:
+            if fn.endswith(".md"):
+                try:
+                    total += os.path.getsize(os.path.join(dp, fn))
+                except OSError:
+                    pass
+    return total
 
 
 # A long injected skill times out under worker contention and its runs are
@@ -328,7 +573,8 @@ def cmd_round(args) -> int:
                  f"zeroes the measurement.\n"
                  f"        A/B: the CONTROL arm can invoke the real skill, inflating the "
                  f"control rate and hiding the delta.\n"
-                 f"        Run `make uninstall` first, and `make dev` after the round.")
+                 f'        Run `make uninstall TARGETS="claude codex antigravity"` first, '
+                 f"and `make dev` after the round.")
 
     rc = 0
     summary: list[str] = []
@@ -340,16 +586,19 @@ def cmd_round(args) -> int:
                 targs = argparse.Namespace(skill=skill, eval_set=es, runs=args.runs,
                                            timeout=args.timeout, workers=args.workers,
                                            fixtures_root=os.path.join(root, "fixtures"),
-                                           model=args.model)
+                                           model=args.model, skip_warmup=True)
                 rc |= cmd_triggers(targs)
             else:
                 summary.append(f"  {skill}: no trigger eval set — not measured")
         if args.phase in ("all", "compliance"):
+            if skill == "using-omnipowers":
+                summary.append("  using-omnipowers: skipped compliance A/B (meta-routing skill; see FITNESS.md)")
+                continue
             sc = os.path.join(root, skill, "compliance.json")
             if not os.path.isfile(sc):
                 summary.append(f"  {skill}: no compliance scenarios — not measured")
                 continue
-            size = os.path.getsize(os.path.join(SKILLS_DIR, skill, "SKILL.md"))
+            size = _skill_dir_md_bytes(os.path.join(SKILLS_DIR, skill))
             workers = 1 if size >= LARGE_SKILL_BYTES else args.workers
             print(f"\n──── compliance: {skill} "
                   f"({'serial — large skill' if workers == 1 else f'{workers} workers'}) ────",
@@ -359,7 +608,8 @@ def cmd_round(args) -> int:
                  "--locale", args.locale, "--skill", skill, "--scenarios", sc,
                  "--fixtures-root", os.path.join(root, "fixtures"),
                  "--runs", str(args.runs), "--workers", str(workers),
-                 "--timeout", str(args.compliance_timeout)]
+                 "--timeout", str(args.compliance_timeout),
+                 "--skip-warmup"]
                 + (["--model", args.model] if args.model else []))
             rc |= proc.returncode
 
@@ -382,7 +632,8 @@ def main() -> int:
     t.add_argument("--workers", type=int, default=4)
     t.add_argument("--fixtures-root", default="", help="dir of fixture archetypes (default: <eval-set>/../../fixtures)")
     t.add_argument("--model", default="")
-    v = sub.add_parser("validate", help="structural validation of all skills")
+    t.add_argument("--skip-warmup", action="store_true")
+    sub.add_parser("validate", help="structural validation of all skills")
     r = sub.add_parser("round", help="a whole fitness review: preflight + triggers + A/B")
     r.add_argument("--skills", default="", help="comma-separated; default every skill")
     r.add_argument("--phase", choices=["all", "triggers", "compliance"], default="all")
