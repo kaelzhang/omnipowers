@@ -286,4 +286,15 @@ git -C "$REPO" add src/v2.rs && git -C "$REPO" commit -qm "advance HEAD while it
 out_c2="$(cd "$REPO" && printf '{"conversationId":"c-head","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
 assert_contains "$out_c2" '"decision":[[:space:]]*"continue"' "stop #2 re-blocks after HEAD commit advances (not mistaken for unchanged state)"
 
+# 17. Dangling untracked symlink sorted before untracked source file does not abort hash-object or bypass block_once (Pass-4 I-1)
+rm -f "$REPO/.omnipowers/continuous-gate"*.last
+ln -s /nonexistent/broken/target "$REPO/aaa_dangling_link"
+printf 'x = 1\n' > "$REPO/zzz_untracked.py"
+out_l1="$(cd "$REPO" && printf '{"conversationId":"c-head","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+assert_contains "$out_l1" '"decision":[[:space:]]*"continue"' "stop #1 blocks with dangling symlink + untracked file"
+printf 'x = 2\n' > "$REPO/zzz_untracked.py"
+out_l2="$(cd "$REPO" && printf '{"conversationId":"c-head","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+assert_contains "$out_l2" '"decision":[[:space:]]*"continue"' "stop #2 re-blocks when untracked file after dangling symlink changes"
+rm -f "$REPO/aaa_dangling_link" "$REPO/zzz_untracked.py"
+
 summary

@@ -837,6 +837,20 @@ stream_ok = '\n'.join([
 ])
 tr, ok_flag = compliance._parse_trace_stream(stream_ok)
 assert ok_flag is True and "Fixed the rate limit" in tr, "ordinary 'rate limit' / 'delimiter' result text must not be discarded as quota error"
+
+import fitness, subprocess
+orig_run = subprocess.run
+try:
+    class _FakeProc:
+        def __init__(self, stdout): self.stdout = stdout; self.returncode = 0
+    subprocess.run = lambda *a, **k: _FakeProc('{"type":"result","is_error":false,"result":"Claude AI usage limit reached|123"}\n')
+    ok_pf, msg_pf = fitness.preflight_cli()
+    assert ok_pf is False and "usage limit reached" in msg_pf.lower(), "preflight_cli must reject quota banner even when is_error is false"
+    subprocess.run = lambda *a, **k: _FakeProc('{"type":"result","is_error":false,"result":"   "}\n')
+    ok_empty, _ = fitness.preflight_cli()
+    assert ok_empty is False, "preflight_cli must reject empty result"
+finally:
+    subprocess.run = orig_run
 PY
 rc_p3=$?
 [ "$rc_p3" = 0 ] && ok "style_gate_zh YAML # comments and compliance non-error 'rate limit' text handled accurately" || bad "Pass-3 Python regression checks failed ($rc_p3)"

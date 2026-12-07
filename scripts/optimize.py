@@ -547,7 +547,8 @@ def _harvest_mine_pool(args, backend_name: str, skill_names: List[str], locale: 
     jobs = max(1, int(getattr(args, "jobs", 0) or 6))
 
     if backend_name == "mock":
-        print(f"[optimize] mining: {n_harvested} harvested → {len(digests)} relevant (heuristic, mock)")
+        if not getattr(args, "json", False):
+            print(f"[optimize] mining: {n_harvested} harvested → {len(digests)} relevant (heuristic, mock)")
         pool = mine(digests, llm_miner=None, target_skill_text="", target_skill_path="",
                     max_tasks=cap * 3, candidate_limit=cap * 3,
                     holdout_fraction=(val_frac if val_frac is not None else frac), seed=seed)
@@ -558,8 +559,9 @@ def _harvest_mine_pool(args, backend_name: str, skill_names: List[str], locale: 
 
     from skillopt_sleep.llm_miner import _digest_to_prompt, _extract_json, _mk_task
     be = get_backend(backend_name, model=cfg.get("model", ""), codex_path="", project_dir=REPO)
-    print(f"[optimize] mining: {n_harvested} harvested → {len(digests)} relevant, "
-          f"{jobs}-way parallel ({backend_name})…")
+    if not getattr(args, "json", False):
+        print(f"[optimize] mining: {n_harvested} harvested → {len(digests)} relevant, "
+              f"{jobs}-way parallel ({backend_name})…")
 
     def _mine_one(d):
         if not getattr(d, "user_prompts", None):

@@ -514,10 +514,16 @@ state_payload="$(
         }'
     git -C "$repo" diff 2>/dev/null | git hash-object --stdin 2>/dev/null || true
     git -C "$repo" diff --cached 2>/dev/null | git hash-object --stdin 2>/dev/null || true
-    git -C "$repo" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null \
-      | awk -v exempt="$EXEMPT_STATUS_RE" '$0 !~ exempt' \
-      | head -40 \
-      | (cd "$repo" && git hash-object --stdin-paths 2>/dev/null || true)
+    while IFS= read -r uf; do
+      [ -n "$uf" ] || continue
+      if [ -L "$repo/$uf" ]; then
+        printf 'link:%s->%s\n' "$uf" "$(readlink "$repo/$uf" 2>/dev/null || true)"
+      elif [ -f "$repo/$uf" ]; then
+        printf 'file:%s:%s\n' "$uf" "$(git -C "$repo" hash-object --no-filters -- "$uf" 2>/dev/null || true)"
+      fi
+    done < <(git -C "$repo" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null \
+             | awk -v exempt="$EXEMPT_STATUS_RE" '$0 !~ exempt' \
+             | head -40)
   done
 )"
 

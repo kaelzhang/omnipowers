@@ -561,8 +561,15 @@ def preflight_cli(model: str = "") -> tuple[bool, str]:
         if not isinstance(e, dict):
             continue
         if e.get("type") == "result":
+            res_text = str(e.get("result", ""))
             if e.get("is_error") or e.get("api_error_status"):
                 return False, str(e.get("result") or e.get("api_error_status"))
+            if not res_text.strip() or re.search(
+                r"claude ai usage limit reached|you(?:'ve| have) hit your limit|spending limit reached",
+                res_text[:200],
+                re.I,
+            ):
+                return False, res_text.strip() or "empty result from the CLI"
             return True, "ok"
         if e.get("error") == "authentication_failed":
             return False, "authentication_failed — the CLI needs an interactive re-login"
