@@ -140,7 +140,7 @@ here and is **not** part of what downstream projects install.
 
 ```bash
 make test                                  # content checks on every skill (free)
-make optimize BACKEND=claude               # optimize ALL skills -> staged proposals
+make optimize SKILL=all BACKEND=claude     # optimize ALL skills -> staged proposals
 make optimize SKILL=a,b,c BACKEND=codex    # only these skills
 make optimize SKILL=a BACKEND=claude DRY=1 # report only, no staging
 make optimize-status SKILL=a               # review a staged proposal
@@ -148,7 +148,7 @@ make optimize-adopt  SKILL=a               # apply it (a backup is kept)
 make optimize-list                         # skills + eval/config/staged state
 ```
 
-`make optimize` operates on `skills/en/` only.
+`make optimize` defaults to `skills/en/` (pass `LOCALE=zh-CN` for `skills/zh-CN/`).
 
 `make optimize` uses [SkillOpt-Sleep](https://github.com/microsoft/SkillOpt) — an
 external dependency; set `SKILLOPT_HOME` to a local clone. For each skill it

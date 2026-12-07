@@ -872,4 +872,18 @@ bash "$EMPTY_FM_ROOT/tests/test-frontmatter.sh" >/dev/null 2>&1
   && ok "test-install-skills.sh isolates caller CDPATH and OMNIPOWERS_* / TARGETS / LOCALE env vars" \
   || bad "test-install-skills.sh leaked caller env vars or CDPATH"
 
+# Pass-6 regressions: CDPATH=. on test-fixing-bugs.sh, GIT_DIR hook isolation in test-helpers.sh, and Makefile optimize SKILLS=all
+(cd "$OMNIPOWERS_ROOT" && CDPATH=. bash ./tests/test-fixing-bugs.sh >/dev/null 2>&1) \
+  && ok "test-fixing-bugs.sh succeeds when invoked from repo root with CDPATH=." \
+  || bad "test-fixing-bugs.sh failed under CDPATH=."
+
+FAKE_GIT_DIR="$TMP_DIR/poison_git_dir"
+mkdir -p "$FAKE_GIT_DIR"
+(cd "$OMNIPOWERS_ROOT" && GIT_DIR="$FAKE_GIT_DIR" GIT_WORK_TREE="$TMP_DIR" bash ./tests/test-continuous-work-mode.sh >/dev/null 2>&1) \
+  && ok "test-helpers.sh isolates temp-repo tests from inherited GIT_DIR / GIT_WORK_TREE" \
+  || bad "test-continuous-work-mode.sh failed under inherited GIT_DIR / GIT_WORK_TREE"
+
+make_opt_cmd="$(make -C "$OMNIPOWERS_ROOT" --no-print-directory -n optimize SKILLS=all BACKEND=claude LOCALE=zh-CN)"
+assert_contains "$make_opt_cmd" "--locale 'zh-CN'.*--skill 'all'.*--backend 'claude'" "Makefile optimize forwards SKILLS=all and LOCALE=zh-CN"
+
 summary

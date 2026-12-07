@@ -35,6 +35,7 @@ Ruling — any decision `confirming-with-the-user` assigns to the user.
 - Managed mode is active → you MUST NOT ask the user for a ruling or end a round waiting for one; instead you MUST research established industry practice under `researching` (using deep-research tooling when available), weigh it against verified project state, and decide by ranking long-term architecture, design elegance, and best practice above development cost (development cost MUST NOT decide a ruling).
 - A skill requires confirming an artifact location → you MUST use the location resolved by `using-omnipowers` (an existing unambiguous directory at step 3 first, else the skill's fallback at step 4) without asking, and MUST record it in the ruling record.
 - An action `confirming-with-the-user` classifies as hard to undo or externally visible → you MUST NOT execute it while managed mode is active, MUST record it as a deferred action, and MUST continue via a reversible path when one exists.
+- An external blocker (missing user-provided input, credentials, or environment access) cannot be resolved through research or local work → you MUST record it as a deferred action in the ruling record and continue any unblocked in-goal work.
 - Work falls outside the active goal (including out-of-goal sites found by a `fixing-bugs` sweep) → you MUST NOT execute it, and MUST record it as a proposed goal.
 
 ## The Ruling Record
@@ -56,7 +57,7 @@ Ruling record — a `design-docs` artifact resolved per `using-omnipowers` (fall
 
 ## Exiting & Replay
 
-- `deadline=` has passed → you MUST finish and commit the step in hand, start no new work, and exit; the user ends the mode or `continuous-work-mode` disarms on delivery → you MUST exit immediately.
+- `deadline=` has passed → you MUST finish and commit the step in hand, start no new work, and exit; the user ends the mode, `continuous-work-mode` disarms on delivery, or all remaining in-goal work is blocked on recorded deferred actions with zero unblocked work left → you MUST exit immediately.
 - Exiting → you MUST disarm `continuous-work-mode`, delete `.omnipowers/managed-mode`, and present all recorded entries in one consolidated summary table showing what changed and what reversing each item costs (or the one-line zero-entry statement when none were recorded) for the user to approve the batch or name IDs to reverse.
 - The user rejects a recorded choice → you MUST reverse that ruling's code and config changes cleanly (using targeted edits, or `git revert` only when isolated in its own commit), implement the user's choice, and re-verify.
 

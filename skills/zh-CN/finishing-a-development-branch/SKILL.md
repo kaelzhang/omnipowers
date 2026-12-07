@@ -43,11 +43,11 @@ git worktree prune
 ```
 
 - 移除 worktree 或分支时 → 你 MUST NOT 给 `git worktree remove` 加 `--force`、不运行 `git branch -D`，也不触碰位于 worktree 目录外或不满足上述任一条件的 worktree。
-- 合流与清理完成后 → 你 MUST 按以下格式报告：
+- 收尾步骤完成后 → 你 MUST 按以下格式报告：
 
 ```
-已将 <feature-branch> 合入 <target-branch>，提交 <commit>（<推送状态>）。
-验证：<检查命令>（<复用快进同树证据 | 在合并新树上运行>）。
+结果：<已将 <feature-branch> 合入 <target-branch>，提交 <commit>（<推送状态>） | 已为 <feature-branch> -> <target-branch> 创建 PR <url-or-id> | 已按 managed-mode 推迟 <feature-branch> -> <target-branch> 的推送与 PR，提交 <commit>>。
+验证：<检查命令>（<复用快进同树证据 | 在合并新树上运行 | 已在特性分支验证>）。
 工作台：已提升 <内容>；已删除 <内容>。
 清理：已移除 <worktree/分支列表>；保留 <未移除的 worktree 及原因>。
 ```

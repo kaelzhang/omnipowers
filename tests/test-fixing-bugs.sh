@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # Content & contract tests for the fixing-bugs skill (case-sensitive checks).
 set -uo pipefail
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-# shellcheck source=test-helpers.sh
-source "$SCRIPT_DIR/test-helpers.sh"
+source "$(dirname "$0")/test-helpers.sh"
 
 assert_cs() { # <text> <regex> <name> — case-sensitive grep -qE
   if printf '%s' "$1" | grep -qE -- "$2"; then ok "$3"; else bad "$3 — missing /$2/"; fi

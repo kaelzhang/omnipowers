@@ -43,11 +43,11 @@ git worktree prune
 ```
 
 - Removing worktrees or branches → you MUST NOT pass `--force` to `git worktree remove`, run `git branch -D`, or touch worktrees outside the worktree directory or failing any condition above.
-- Integration and cleanup complete → you MUST report in this form:
+- Finishing steps complete → you MUST report in this form:
 
 ```
-Integrated <feature-branch> into <target-branch> at <commit> (<push status>).
-Verified: <check> (<reused fast-forward tree | ran on merged tree>).
+Outcome: <Integrated <feature-branch> into <target-branch> at <commit> (<push status>) | Opened PR <url-or-id> for <feature-branch> -> <target-branch> | Deferred push/PR for <feature-branch> -> <target-branch> under managed-mode at <commit>>.
+Verified: <check> (<reused fast-forward tree | ran on merged tree | verified on feature branch>).
 Workbench: promoted <items>; deleted <items>.
 Cleaned: removed <worktree/branch list>; kept <any retained worktree and reason>.
 ```

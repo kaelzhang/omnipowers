@@ -44,7 +44,7 @@ repo=<path to another repo to watch>         # optional, repeatable
 
 ## Permitted Round Ends & Disarming
 
-Permitted round end — delivery of the goal with all acceptance items checked (disarming in that same round and reporting any remaining non-goal checkpoint items as follow-up); a decision `confirming-with-the-user` assigns to the user; expiry of `deadline=`; or the user's explicit stop.
+Permitted round end — delivery of the goal with all acceptance items checked (disarming in that same round and reporting any remaining non-goal checkpoint items as follow-up); a decision `confirming-with-the-user` assigns to the user; `managed-mode` exiting; expiry of `deadline=`; or the user's explicit stop.
 
 - The mode is armed → you MUST NOT end a round outside the permitted round ends, on a progress summary or intermediate task completion, or to ask any question `confirming-with-the-user` forbids asking.
 - A checkpoint finding cannot be cleared and the gate lets the round through → you MUST name that finding explicitly in your report rather than leaving it silent.

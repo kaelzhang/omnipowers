@@ -598,7 +598,7 @@ def cmd_pool(args) -> int:
     _save_pool(pool, n_sessions, out, backend)
     print(f"[optimize] mined pool: {n_sessions} session(s) → {len(pool)} task(s) "
           f"(backend={backend}, locale={locale}) → {out}")
-    print(f"[optimize] reuse it (no re-mining): make optimize POOL={out} BACKEND=<claude|codex>")
+    print(f"[optimize] reuse it (no re-mining): make optimize SKILL=all POOL={out} BACKEND=<claude|codex>")
     return 0
 
 

@@ -56,14 +56,14 @@ uninstall: ## Remove omnipowers skill symlinks (TARGETS="codex agy" for chosen h
 test: ## Run skill tests (free content checks; TEST_ARGS="--integration" also runs agent tests, costs API)
 	@bash tests/run-skill-tests.sh $(TEST_ARGS)
 
-optimize: ## SkillOpt: optimize skills → staged proposals. SKILL=a,b,c|all BACKEND=claude|codex [LOCALE=] [MODEL=] [DRY=1] [PROGRESS=1]
-	@$(OPTIMIZE) run $(if $(LOCALE),--locale '$(LOCALE)',) $(if $(SKILL),--skill '$(SKILL)',) $(if $(BACKEND),--backend '$(BACKEND)',) $(if $(MODEL),--model '$(MODEL)',) $(if $(DRY),--dry,) $(if $(PROGRESS),--progress,) $(if $(EVAL_ROOT),--eval-root '$(EVAL_ROOT)',) $(if $(MAXTASKS),--max-tasks '$(MAXTASKS)',) $(if $(LOOKBACK),--lookback-hours '$(LOOKBACK)',) $(if $(SOURCE),--source '$(SOURCE)',) $(if $(JOBS),--jobs '$(JOBS)',) $(if $(POOL),--pool '$(POOL)',)
+optimize: ## SkillOpt: optimize skills → staged proposals. SKILL=a,b,c|all [SKILLS=] BACKEND=claude|codex [LOCALE=] [MODEL=] [DRY=1] [PROGRESS=1]
+	@$(OPTIMIZE) run $(if $(LOCALE),--locale '$(LOCALE)',) $(if $(_SKILLS),--skill '$(_SKILLS)',) $(if $(BACKEND),--backend '$(BACKEND)',) $(if $(MODEL),--model '$(MODEL)',) $(if $(DRY),--dry,) $(if $(PROGRESS),--progress,) $(if $(EVAL_ROOT),--eval-root '$(EVAL_ROOT)',) $(if $(MAXTASKS),--max-tasks '$(MAXTASKS)',) $(if $(LOOKBACK),--lookback-hours '$(LOOKBACK)',) $(if $(SOURCE),--source '$(SOURCE)',) $(if $(JOBS),--jobs '$(JOBS)',) $(if $(POOL),--pool '$(POOL)',)
 
 optimize-pool: ## Harvest+mine the shared task pool ONCE and persist it (e.g. BACKEND=claude MODEL=haiku JOBS=8) [LOCALE=][MAXTASKS=][LOOKBACK=][SOURCE=][POOL=out]
 	@$(OPTIMIZE) pool $(if $(LOCALE),--locale '$(LOCALE)',) $(if $(BACKEND),--backend '$(BACKEND)',) $(if $(MODEL),--model '$(MODEL)',) $(if $(MAXTASKS),--max-tasks '$(MAXTASKS)',) $(if $(LOOKBACK),--lookback-hours '$(LOOKBACK)',) $(if $(SOURCE),--source '$(SOURCE)',) $(if $(JOBS),--jobs '$(JOBS)',) $(if $(POOL),--out '$(POOL)',) $(if $(PROGRESS),--progress,)
 
 optimize-status: ## Show staged optimization proposals — SKILL=a,b,c (empty=all staged) [LOCALE=]
-	@$(OPTIMIZE) status $(if $(LOCALE),--locale '$(LOCALE)',) $(if $(SKILL),--skill '$(SKILL)',)
+	@$(OPTIMIZE) status $(if $(LOCALE),--locale '$(LOCALE)',) $(if $(_SKILLS),--skill '$(_SKILLS)',)
 
 optimize-adopt: ## Apply one skill's staged proposal, with backup — SKILL=name [LOCALE=]
 	@$(OPTIMIZE) adopt $(if $(LOCALE),--locale '$(LOCALE)',) --skill '$(SKILL)'

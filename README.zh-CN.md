@@ -127,7 +127,7 @@ make uninstall TARGETS="codex agy" # 仅移除指定宿主的符号链接
 
 ```bash
 make test                                  # 检查每个技能的内容（免费）
-make optimize BACKEND=claude               # 优化所有技能 -> 暂存提议
+make optimize SKILL=all BACKEND=claude     # 优化所有技能 -> 暂存提议
 make optimize SKILL=a,b,c BACKEND=codex    # 仅优化这些技能
 make optimize SKILL=a BACKEND=claude DRY=1 # 仅报告，不暂存
 make optimize-status SKILL=a               # 查看暂存提议
@@ -135,7 +135,7 @@ make optimize-adopt  SKILL=a               # 采用提议（保留备份）
 make optimize-list                         # 查看技能及 eval/config/暂存状态
 ```
 
-`make optimize` 只操作 `skills/en/`。
+`make optimize` 默认操作 `skills/en/`（传入 `LOCALE=zh-CN` 时操作 `skills/zh-CN/`）。
 
 `make optimize` 使用外部依赖 [SkillOpt-Sleep](https://github.com/microsoft/SkillOpt)；将 `SKILLOPT_HOME` 设为本地克隆路径。
 它会为每个技能回放任务、提出有界的修改，用留出集检验，再把提议**暂存**到 `.skillopt-sleep/`（已加入 gitignore）。
