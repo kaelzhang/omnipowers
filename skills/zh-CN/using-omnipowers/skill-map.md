@@ -52,3 +52,4 @@ stress-testing-a-plan ─(build intent)→ brainstorming → writing-plans
 - **writing-skills** — 先测试，再创建或编辑技能。
 - **writing-documentation** — 持久项目文档，每组文档只有一个入口，按任务信号路由到明确文件，并在同次变更中更新；不包含技能（`writing-skills`）、交接（`writing-handoffs`）、术语表或决策记录（`domain-modeling`）。
 - **optimizing-context** — 用户明确请求的仓库常驻上下文、知识库加载量或模型输入体积缩减，完整保留每条适用规则与裁定原文，并以闸门校验字节预算与可达性；不包含当前会话压缩（`writing-handoffs`）、单个技能删减（`writing-skills`）和日常文档编辑（`writing-documentation`）。
+- **refactoring-architecture** — 用户明确请求的深度架构重构，以书面深度架构评审报告与明确的向前兼容裁定为前置闸门，在窄上下文并行模块简报下零编译零测试写完全部模块代码并冻结公共接口测试（内部测试豁免冻结），随后在一次集中的编译与测试阶段统一收敛；不包含常规渐进式计划（`writing-plans`、`subagent-driven-development`）。
