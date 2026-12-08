@@ -16,7 +16,7 @@ codex exec -m <model> -c model_reasoning_effort=<effort> -s <sandbox> -C <workdi
 
 - Constructing the command → stdin MUST come from `- < <brief-file>` or `</dev/null`, `-m` and `model_reasoning_effort` MUST follow the user's or host's instruction, `<workdir>` outside a trusted git repository MUST add `--skip-git-repo-check`, and concurrent rounds MUST use distinct `-o` and report paths.
 - Concurrent rounds execute builds or commits, or share mutable package state → `-C` MUST point at each round's dedicated worktree, bringing any target-branch updates or unmerged dependency branches into that worktree before dispatch (and MUST NOT merge unmerged dependency branches into the target branch early).
-- A governing skill (such as `refactoring-architecture` Phase 4) runs zero-compile non-overlapping path edits in a single workspace → `-C` MAY point directly at that workspace.
+- A governing skill (such as `overhauling-codebase` Phase 4) runs zero-compile non-overlapping path edits in a single workspace → `-C` MAY point directly at that workspace.
 
 ## Sandbox
 

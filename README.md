@@ -31,7 +31,7 @@ A collection of skills that improve coding effectiveness for AI coding agents.
 | [committing-work](skills/en/committing-work/SKILL.md) | Milestone commits — stage and commit one coherent verified change by explicit paths with zero tool attribution, keeping commits local by default unless pushing is requested or declared |
 | [writing-documentation](skills/en/writing-documentation/SKILL.md) | Creating or restructuring durable documentation — one entrypoint per set that routes a reader by task to exact files, updated in the same change |
 | [optimizing-context](skills/en/optimizing-context/SKILL.md) | Explicitly asked to slim context, slim the knowledge base, or optimize input size — inventory real runtime load, eliminate tool-enforced bloat, preserve verbatim rulings, seed-test byte/reachability gates, and prove applicable rules still fire |
-| [refactoring-architecture](skills/en/refactoring-architecture/SKILL.md) | Explicitly asked for a deep architecture refactoring — require an architecture review report upfront, settle backward compatibility, plan module mappings and locked contracts, write all modules in parallel with zero compiles/tests and public-interface tests frozen, then converge in one centralized build and test pass |
+| [overhauling-codebase](skills/en/overhauling-codebase/SKILL.md) | Explicitly asked for deep architecture refactoring or batch issue fixing — require a written review report upfront, settle backward compatibility, map modules and finding IDs with locked contracts (deferring unconfirmed-root-cause heisenbugs to Phase 5), write all modules and regression tests in parallel with zero compiles/tests and existing public-interface test files frozen, then converge in one centralized build and test pass |
 
 ## Install
 

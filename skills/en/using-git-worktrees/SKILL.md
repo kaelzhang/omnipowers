@@ -16,7 +16,7 @@ DETECT ISOLATION FIRST — ISOLATE ONLY WHEN NEEDED — SKIP REDUNDANT COLD REBU
 ## When a New Worktree Is Needed
 
 - Single-agent work runs on a clean checkout with no competing edits and neither the host `isolation` policy nor the user requests a worktree → you MAY work directly on a feature branch without creating a worktree.
-- Parallel agents write to the repository, `refactoring-architecture` runs, the current checkout holds unrelated uncommitted edits, or the host `isolation` declaration or user requests worktree isolation → you MUST ensure an isolated worktree through the steps below without asking permission.
+- Parallel agents write to the repository, `overhauling-codebase` runs, the current checkout holds unrelated uncommitted edits, or the host `isolation` declaration or user requests worktree isolation → you MUST ensure an isolated worktree through the steps below without asking permission.
 - The host declares an `isolation` unit or mainline-only paths → you MUST honor that unit and read or write mainline-only paths in the main checkout rather than copying them into a worktree.
 
 ## Step 0 — Detect Existing Isolation
@@ -48,5 +48,5 @@ git worktree add "$LOCATION/$BRANCH_NAME" -b "$BRANCH_NAME"
 ## Step 2 & Step 3 — Lightweight Setup, Baseline, and Return
 
 - Entering a new worktree → you MUST install third-party dependencies only when missing for the target toolchain, and you MUST NOT trigger an unconditional full project compile (`cargo build`) before editing code.
-- Establishing baseline state (outside `refactoring-architecture`, which skips pre-refactor baseline tests until Phase 5) → you MUST reuse a known CI or current-session pass on the same commit when available, or run only the fast scoped tests covering the area you will touch (recording any pre-existing failure without stopping to ask).
+- Establishing baseline state (outside `overhauling-codebase`, which skips pre-overhaul baseline tests until Phase 5) → you MUST reuse a known CI or current-session pass on the same commit when available, or run only the fast scoped tests covering the area you will touch (recording any pre-existing failure without stopping to ask).
 - Isolated branch work is complete and verified → you MUST integrate and clean up the worktree via `finishing-a-development-branch` (mid-flight handoffs before completion record the active worktree path in `writing-handoffs`).

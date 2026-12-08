@@ -16,7 +16,7 @@ description: 在多 agent 并行写入同一仓库、深度重构需隔离工作
 ## 何时需要新建 Worktree
 
 - 单个 agent 在干净检出目录开展常规工作、不存在并发写入，且宿主 `isolation` 策略与用户均未要求使用 worktree 时 → 你 MAY 直接在特性分支上工作，不新建 worktree。
-- 多 agent 并行写入同一仓库、运行 `refactoring-architecture`、当前检出目录含有无关未提交改动，或宿主 `isolation` 声明及用户要求 worktree 隔离时 → 你 MUST 按下方步骤确保隔离 worktree 就绪，不向用户询问许可。
+- 多 agent 并行写入同一仓库、运行 `overhauling-codebase`、当前检出目录含有无关未提交改动，或宿主 `isolation` 声明及用户要求 worktree 隔离时 → 你 MUST 按下方步骤确保隔离 worktree 就绪，不向用户询问许可。
 - 宿主声明了 `isolation` 隔离单位或仅留主干的路径时 → 你 MUST 按宿主声明的隔离单位执行，并在主检出目录直接读写仅留主干的路径，不将它们复制进 worktree。
 
 ## 步骤 0 — 检测现有隔离
@@ -48,5 +48,5 @@ git worktree add "$LOCATION/$BRANCH_NAME" -b "$BRANCH_NAME"
 ## 步骤 2 与步骤 3 — 轻量初始化、基线复用与合流返回
 
 - 进入新 worktree 时 → 你 MUST 仅在目标工具链缺失第三方依赖时补齐依赖，且你 MUST NOT 在写代码前无条件预跑全项目冷编译（如 `cargo build`）。
-- 确认基线状态时（`refactoring-architecture` 除外，它将重构前基线测试跳过至阶段 5） → 同一提交在本会话或 CI 已有通过记录时你 MUST 直接复用已有基线，否则仅运行待修改区域的快速专项测试（存在既有失败时如实记录基线，不停下询问用户）。
+- 确认基线状态时（`overhauling-codebase` 除外，它将基线测试跳过至阶段 5） → 同一提交在本会话或 CI 已有通过记录时你 MUST 直接复用已有基线，否则仅运行待修改区域的快速专项测试（存在既有失败时如实记录基线，不停下询问用户）。
 - 隔离分支工作完成并通过验证时 → 你 MUST 按 `finishing-a-development-branch` 合流并清理 worktree（未完工即需跨会话交接时，按 `writing-handoffs` 直接记录活跃 worktree 路径）。

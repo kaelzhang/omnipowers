@@ -13,7 +13,7 @@
 ## Hypothesis & Probe Discipline
 
 - Before probing → you MUST form falsifiable hypotheses (`"if X is the cause, probe P will show Q"`), and MUST map every probe to a specific prediction with one unique tag prefix rather than logging everything and grepping.
-- Testing hypotheses (outside batch multi-module convergence under `refactoring-architecture`) → you MUST test one hypothesis per probe with the smallest possible change, MUST NOT change several things at once, and when a hypothesis is refuted MUST discard failed edits rather than stacking fixes.
+- Testing hypotheses (outside batch multi-module convergence under `overhauling-codebase`) → you MUST test one hypothesis per probe with the smallest possible change, MUST NOT change several things at once, and when a hypothesis is refuted MUST discard failed edits rather than stacking fixes.
 - The host environment provides a debugger or REPL → you SHOULD prefer it over source-file print probes.
 
 ## Escalation & Non-Code Causes

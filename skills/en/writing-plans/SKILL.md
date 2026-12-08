@@ -11,7 +11,7 @@ description: Use when asked to write an implementation plan ("write a plan", "im
 
 Plan — a `work-state` artifact resolved per `using-omnipowers` with fallback `.omnipowers/plans/YYYY-MM-DD-<feature-name>.md`.
 
-- `refactoring-architecture` is active → you MUST follow `refactoring-architecture` for the refactoring blueprint and execution phases instead of this skill.
+- `overhauling-codebase` is active → you MUST follow `overhauling-codebase` for the overhaul blueprint and execution phases instead of this skill.
 - The work fits one cohesive module in the current round and the user did not ask for a plan file → you MUST NOT create a plan file; state the target paths and verification inline and build directly.
 - The work spans multiple modules, fans out in parallel, or the user asks for a plan → you MUST write the plan before editing production code, reusing the host's existing plan document when one exists.
 - The spec covers multiple unrelated subsystems → you MUST split it into one self-contained plan per subsystem and state the split to the user.

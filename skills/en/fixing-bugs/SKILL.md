@@ -13,7 +13,7 @@ description: Use when fixing a bug, crash, test failure, regression, or build or
 REPRODUCE IT RED — NAME THE ROOT CAUSE — ONLY THEN CHANGE PRODUCTION CODE
 ```
 
-- Until a test reproduces the bug and you have watched it fail for the bug's reason → you MUST NOT modify production code.
+- (Outside Phase 4 confirmed-cause batch edits under `overhauling-codebase`) Until a test reproduces the bug and you have watched it fail for the bug's reason → you MUST NOT modify production code.
 - Before you can state the root cause → you MUST NOT propose or apply a fix.
 - A fix was written first → you MUST stash or remove it from the working tree, run the reproducing test red against unfixed code, and only then restore the fix; you MUST NOT run the red test with the fix active.
 - Any technical failure (bug, crash, wrong output, regression, test failure, build or performance fault) → you MUST apply this skill, MUST NOT skip it when the change looks trivial, and MUST NOT stretch it to feature work.
@@ -21,7 +21,7 @@ REPRODUCE IT RED — NAME THE ROOT CAUSE — ONLY THEN CHANGE PRODUCTION CODE
 ## 1. Reproduce Red
 
 - Reproducing the bug → you MUST reconstruct the triggering input and state through the host project's own test runner (or through the failing build command for a build fault, or the feedback loop selected below when no test-runner seam exists), MUST assert the exact expected behavior, and MUST NOT assert buggy behavior or call a test that passes on unfixed code a regression test.
-- Outside Phase 5 batch convergence under `refactoring-architecture` → each reproducing test MUST cover one defect and MUST be named after the behavior it pins.
+- Outside Phase 4/5 batch convergence under `overhauling-codebase` → each reproducing test MUST cover one defect and MUST be named after the behavior it pins.
 - The fault is a performance regression → the reproducing check MUST measure against a captured baseline rather than reading logs.
 - No clean module-level seam exists without coupling to private internals → you MUST write the reproducing test at the nearest outer caller or integration boundary that exercises the path and MUST record the missing seam as follow-up.
 - Verifying the red run → you MUST confirm the test fails (not merely errors on setup or syntax) for the bug's exact manifestation, and when it passes or fails differently you MUST fix the test before touching production code.

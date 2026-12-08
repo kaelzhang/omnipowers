@@ -16,7 +16,7 @@ codex exec -m <model> -c model_reasoning_effort=<effort> -s <sandbox> -C <workdi
 
 - 构造命令时 → stdin MUST 来自 `- < <brief-file>` 或 `</dev/null`，`-m` 与 `model_reasoning_effort` MUST 遵循用户或宿主指令，`<workdir>` 位于受信任 git 仓库以外时 MUST 加上 `--skip-git-repo-check`，且并发轮次 MUST 使用互不相同的 `-o` 文件与报告路径。
 - 并发轮次执行构建或提交，或共享可变包状态时 → `-C` MUST 指向每个轮次各自独立的 worktree，在派发前将目标分支更新或尚未合并的依赖分支合入对应 worktree（且 MUST NOT 为此把尚未合并的依赖分支提前合入目标分支）。
-- 主导技能（如 `refactoring-architecture` 阶段 4）在单一工作区内执行零编译的不重叠路径编辑时 → `-C` MAY 直接指向这一工作区。
+- 主导技能（如 `overhauling-codebase` 阶段 4）在单一工作区内执行零编译的不重叠路径编辑时 → `-C` MAY 直接指向这一工作区。
 
 ## 沙箱
 

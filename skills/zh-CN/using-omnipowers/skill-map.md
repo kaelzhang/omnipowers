@@ -10,7 +10,7 @@
 brainstorming → writing-plans → keeping-work-in-flight → finishing-a-development-branch
 ```
 
-- **brainstorming** — 构建前围绕目标、交付标准和技术方案的闸门，以及按最佳实践、高效地安排怎么做和先后顺序；调用 `refactoring-architecture` 时由 `refactoring-architecture` 接管重构前置闸门与规划。
+- **brainstorming** — 构建前围绕目标、交付标准和技术方案的闸门，以及按最佳实践、高效地安排怎么做和先后顺序；调用 `overhauling-codebase` 时由 `overhauling-codebase` 接管前置闸门与规划。
 - **writing-plans** — 将跨模块目标转为契约级实现计划，并执行书面计划（独立模块按 `keeping-work-in-flight` 并行，耦合步骤在会话内批量连续实现）。
 - **finishing-a-development-branch** — 工作完成并验证后的集成和清理：不问用户地合入目标分支（快进合并直接复用同树有效证据），或在宿主 PR 流程下开 PR，然后移除每个已合并的 worktree；合并冲突归 `resolving-merge-conflicts`。
 - **using-git-worktrees** — 在多 agent 并行写入、深度重构、检出目录含无关改动或显式请求隔离时确保隔离工作区就绪，跳过多余全量冷编译；不包含集成（`finishing-a-development-branch`）。
@@ -47,4 +47,4 @@ brainstorming → writing-plans → keeping-work-in-flight → finishing-a-devel
 - **writing-skills** — 先测试，再创建或编辑技能。
 - **writing-documentation** — 持久仓库 Markdown 文档，每组文档只有一个入口，按任务信号路由到明确文件（文档框架站点遵循框架自身导航模型），并在同次变更中更新；不包含技能（`writing-skills`）、交接（`writing-handoffs`）、术语表或决策记录（`domain-modeling`）。
 - **optimizing-context** — 用户明确请求的仓库常驻上下文、知识库加载量或模型输入体积缩减，完整保留每条适用规则与裁定原文，并以闸门校验字节预算与可达性；不包含当前会话压缩（`writing-handoffs`）、单个技能删减（`writing-skills`）和日常文档编辑（`writing-documentation`）。
-- **refactoring-architecture** — 用户明确请求的深度架构重构，以书面深度架构评审报告与明确的向前兼容裁定为前置闸门，在窄上下文并行模块简报下零编译零测试写完全部模块代码并冻结公共接口测试（内部测试豁免冻结），随后在一次集中的编译与测试阶段统一收敛，再先提交后执行里程碑评审；不包含常规渐进式计划（`writing-plans`）。
+- **overhauling-codebase** — 用户明确请求的深度架构重构或批量问题修复，以书面评审报告与明确的向前兼容裁定为前置闸门，在窄上下文并行模块简报下零编译零测试写完全部已确认根因代码与回归测试并冻结既有公共接口测试文件（根因未确认的偶发故障推迟到阶段 5 复现），随后在一次集中的编译与测试阶段统一收敛，再先提交后执行里程碑评审；不包含常规渐进式计划（`writing-plans`）与日常修 bug（`fixing-bugs`）。

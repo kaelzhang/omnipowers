@@ -13,7 +13,7 @@ description: Use before building features, behavior changes, scaffolding, or ref
 STATE THE GOAL AND ITS DELIVERY CRITERIA IN ONE LINE, OR SETTLE THEM FIRST
 ```
 
-- `refactoring-architecture` is invoked → `refactoring-architecture` MUST govern pre-refactor gating and planning in place of this skill.
+- `overhauling-codebase` is invoked → `overhauling-codebase` MUST govern pre-overhaul gating and planning in place of this skill.
 - Before writing code → you MUST be able to state, in one line, what the work achieves and the observable condition under which it is done, and MUST settle any unclear goal, delivery criteria, or user-owned technical approach decision under `confirming-with-the-user`.
 - Goal, delivery criteria, and all user-owned decisions under `confirming-with-the-user` are settled → you MUST NOT ask for permission to start, a design review, plan sign-off, or any question `confirming-with-the-user` forbids asking.
 

@@ -11,7 +11,7 @@ description: 在用户要求制定实现计划（“写计划”、“规划一�
 
 计划 — 按 `using-omnipowers` 解析位置的 `work-state` 产物，回退路径为 `.omnipowers/plans/YYYY-MM-DD-<feature-name>.md`。
 
-- `refactoring-architecture` 处于激活状态时 → 你 MUST 按 `refactoring-architecture` 而非本技能执行重构蓝图与各阶段流程。
+- `overhauling-codebase` 处于激活状态时 → 你 MUST 按 `overhauling-codebase` 而非本技能执行治理计划与各阶段流程。
 - 工作在当前轮次内归属单一内聚模块，且用户未要求产出计划文件时 → 你 MUST NOT 创建计划文件；在回复中内联说明目标路径与验证命令后直接构建。
 - 工作跨越多个模块、要并行派发，或用户要求制定计划时 → 你 MUST 在编辑生产代码前写出计划；宿主已有计划文档时直接写入现有文档。
 - 规格涵盖多个互不相关的独立子系统时 → 你 MUST 按每个子系统拆分为一份自包含计划，并向用户说明拆分方式。

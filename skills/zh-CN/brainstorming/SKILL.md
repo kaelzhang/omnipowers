@@ -13,7 +13,7 @@ description: 构建功能、行为变更、脚手架或重构前使用——你 
 用一行陈述目标和交付标准，否则先确定两者
 ```
 
-- `refactoring-architecture` 已调用时 → 重构前置闸门与规划 MUST 由 `refactoring-architecture` 接管，替代本技能。
+- `overhauling-codebase` 已调用时 → 前置闸门与规划 MUST 由 `overhauling-codebase` 接管，替代本技能。
 - 写代码前 → 你 MUST 能用一行陈述工作要达成什么以及完成时的可观察条件，并 MUST 按 `confirming-with-the-user` 敲定任何尚不明确的目标、交付标准或归属用户的技术方案决策。
 - 目标、交付标准与 `confirming-with-the-user` 中归属用户的决策均已敲定时 → 你 MUST NOT 请求开工许可、设计评审、计划签核，或询问 `confirming-with-the-user` 排除提问的任何问题。
 
