@@ -31,6 +31,7 @@
 | [committing-work](skills/zh-CN/committing-work/SKILL.md) | 里程碑提交——按显式路径暂存并提交一项完整且经验证的变更、零工具署名，默认将提交保留在本地（除非用户要求或宿主声明推送） |
 | [writing-documentation](skills/zh-CN/writing-documentation/SKILL.md) | 创建或重组长期维护的文档时——每组文档只有一个入口，按读者任务指向确切文件，并随变更同步更新 |
 | [optimizing-context](skills/zh-CN/optimizing-context/SKILL.md) | 用户明确要求精简上下文、精简知识库或优化输入大小时——盘点真实运行时加载，剔除工具已强制的冗余，无损保留裁定原文，植错验证字节预算与可达闸门，并证明适用规则仍能触发 |
+| [reviewing-architecture](skills/zh-CN/reviewing-architecture/SKILL.md) | 用户明确要求深度架构 review 或深度架构评审时——只读测绘全仓拓扑，对照六个正交可证伪维度（第一性原理、奥卡姆剃刀、KISS、反战术八股的 DDD、重复代码与散弹修改、行业最佳实践）逐项附 `file:line` 证据核查，输出可直接供 `overhauling-codebase` 消费的单一去重 `AR-<NN>` 架构报告 |
 | [overhauling-codebase](skills/zh-CN/overhauling-codebase/SKILL.md) | 用户明确要求深度架构重构或批量问题修复时——先核验现成书面评审报告并确定向前兼容策略，制定模块映射与发现项归属表及锁定契约（根因未确认的偶发故障推迟到阶段 5 复现），在冻结既有公共接口测试文件的前提下按模块窄上下文并行写完全部代码与回归测试（期间零编译零测试），最后集中一次编译与测试收敛 |
 
 ## 安装

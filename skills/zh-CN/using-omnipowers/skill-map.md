@@ -47,4 +47,5 @@ brainstorming → writing-plans → keeping-work-in-flight → finishing-a-devel
 - **writing-skills** — 先测试，再创建或编辑技能。
 - **writing-documentation** — 持久仓库 Markdown 文档，每组文档只有一个入口，按任务信号路由到明确文件（文档框架站点遵循框架自身导航模型），并在同次变更中更新；不包含技能（`writing-skills`）、交接（`writing-handoffs`）、术语表或决策记录（`domain-modeling`）。
 - **optimizing-context** — 用户明确请求的仓库常驻上下文、知识库加载量或模型输入体积缩减，完整保留每条适用规则与裁定原文，并以闸门校验字节预算与可达性；不包含当前会话压缩（`writing-handoffs`）、单个技能删减（`writing-skills`）和日常文档编辑（`writing-documentation`）。
+- **reviewing-architecture** — 用户明确请求的整仓只读深度架构评审，对照六个正交可证伪维度（第一性原理、奥卡姆剃刀、KISS、反战术八股的 DDD 战略边界与不变量内聚、重复代码与散弹修改、行业最佳实践）建立拓扑图谱并取证，输出可直接供 `overhauling-codebase` 消费的单一去重 `AR-<NN>` `records` 报告；不包含里程碑差异评审或标准清单审计（`code-auditing`）。
 - **overhauling-codebase** — 用户明确请求的深度架构重构或批量问题修复，以书面评审报告与明确的向前兼容裁定为前置闸门，在窄上下文并行模块简报下零编译零测试写完全部已确认根因代码与回归测试并冻结既有公共接口测试文件（根因未确认的偶发故障推迟到阶段 5 复现），随后在一次集中的编译与测试阶段统一收敛，再先提交后执行里程碑评审；不包含常规渐进式计划（`writing-plans`）与日常修 bug（`fixing-bugs`）。
