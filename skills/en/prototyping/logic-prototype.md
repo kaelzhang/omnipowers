@@ -12,7 +12,7 @@ Logic prototype — two separated layers: a **pure core** (the state model, data
 ## Choosing the Harness Form
 
 - The question tests batch transforms, data shapes, or API call ergonomics → you MAY drive the pure core with a non-interactive CLI or script comparison harness printing inputs, variants, and resulting state side by side.
-- The question tests interactive state transitions → you SHOULD drive the pure core with a single-screen terminal loop whose action legend lists only actions legal in the current state (or visibly marks illegal ones):
+- The question tests interactive state transitions → you SHOULD drive the pure core with a single-screen terminal loop whose action legend lists only actions legal in the current state (or visibly marks illegal ones), unless the host already provides an interactive driver better suited to the state model:
 
 ```
 state = core.initial()

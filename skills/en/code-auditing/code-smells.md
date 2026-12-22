@@ -5,10 +5,9 @@
 ## Governing rules
 
 - The host project's documented standards (coding-standards doc, contributor guide, style guide, lint or formatter configuration) conflict with this baseline → you MUST suppress the conflicting smell.
-- A smell matches → you SHOULD flag the match.
+- A smell matches → you SHOULD flag the match unless the surrounding context shows a deliberate, justified trade-off.
 - A smell is flagged → the flag MUST name the smell and state the concrete reasoning.
 - A smell matches → you MUST NOT report it as an automatic defect, a rule breach, or a Critical issue on the smell's authority alone.
-- The host's tooling detects or auto-fixes a smell → you SHOULD skip that smell.
 
 ## The baseline
 

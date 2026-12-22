@@ -37,7 +37,7 @@ Runtime load inventory — per supported host and real launch directory, every i
 - A formatting, lint, or style rule is already enforced by a deterministic check in pre-commit or CI → you MUST remove its prose restatement from resident instructions.
 - A static directory overview only repeats paths and roles readable directly from the tree or manifest → you MUST remove it from resident instructions, keeping only non-obvious traps and routes.
 - Instruction sources state conflicting commands or rules → you MUST reconcile them to one canonical source before splitting.
-- Unused MCP servers or raw verbose command outputs inflate turn input → you SHOULD disable unused servers and route verbose commands through a quiet reporter, filter, or log file returning only actionable lines.
+- Unused MCP servers or raw verbose command outputs inflate turn input → you SHOULD disable unused servers and route verbose commands through a quiet reporter, filter, or log file returning only actionable lines, unless the task requires full raw output or a server's tools.
 
 ## 3. Assign Canonical Homes
 
@@ -60,7 +60,7 @@ Load tiers — the five canonical homes for retained material:
 - Historical records omit a required deviation field → you MUST flag the missing field to the user rather than inventing or dropping the deviation.
 - Splitting a ruling register or ledger → you MUST preserve every binding quotation, ID, date, and scope verbatim, separating archival progress logs from active rulings instead of summarizing binding words.
 - Migrating a ruling register or ledger → you MUST verify conservation against the pre-split Git blob by comparing the multiset of entries and checking every ID's ordered quotations byte for byte.
-- A record shard still forces broad reads when one ID is needed → you SHOULD provide narrow lookup returning only the requested ID.
+- A record shard still forces broad reads when one ID is needed → you SHOULD provide narrow lookup returning only the requested ID unless the shard already fits within the loader budget as a whole read.
 
 ## 4. Mechanize and Seed-Test the Gates
 

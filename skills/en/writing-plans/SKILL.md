@@ -29,6 +29,17 @@ LOCK EXACT PATHS, MODULE CONTRACTS, AND ACCEPTANCE CHECKS — NEVER PRE-WRITE FU
 - External callers cannot upgrade atomically and old and new public forms have to coexist across staged releases → read `@wide-refactors.md` and apply it.
 - All call sites live inside the repository and can change in one milestone → you MUST NOT load the staged-coexistence refactor guide.
 
+## File Structure
+
+- Before defining any task → you MUST map out which files will be created or modified and what each is responsible for.
+- For each file → the file MUST have one clear responsibility, with well-defined boundaries and interfaces.
+- File-size limits — the rule owned by `committing-work`.
+- Files change together → they MUST live together.
+- When splitting files → you MUST split by responsibility, not by technical layer.
+- When planning in an existing codebase → you MUST follow established patterns.
+- The existing codebase uses large files → you MUST NOT unilaterally restructure it.
+- A file you are already modifying has grown unwieldy → you MAY include a split for it in the plan.
+
 ## Plan Template
 
 Writing a plan file → it MUST use this structure:

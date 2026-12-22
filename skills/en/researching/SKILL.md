@@ -28,7 +28,7 @@ Pinned question — the exact question asked, including version and date constra
 ## Conflicting or Unreachable Sources
 
 - Primary sources disagree → you MUST report each source's statement with its version and date rather than silently picking one side.
-- Primary sources disagree → you SHOULD state which source is more authoritative and why (newer version or closer to the implementation).
+- Primary sources disagree → you SHOULD state which source is more authoritative and why (newer version or closer to the implementation), unless neither source outranks the other in authority.
 - Web access is unavailable or the owning primary source is unreachable → you MUST state prominently that the response rests on built-in training knowledge, flag every affected claim as unverified, and MUST NOT present recall as verified research.
 
 ## Red Flags — STOP

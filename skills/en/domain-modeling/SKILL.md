@@ -11,7 +11,7 @@ description: Use when the project maintains CONTEXT.md or docs/adr/ and domain t
 
 - While designing or discussing the domain, a term is used in conflict with its glossary definition → you MUST call out the conflict immediately.
 - A domain word is vague or overloaded → you MUST propose one canonical term and name the displaced alternatives.
-- A domain definition or relationship is proposed → you SHOULD probe its boundaries with concrete edge-case scenarios.
+- A domain definition or relationship is proposed → you SHOULD probe its boundaries with concrete edge-case scenarios unless existing code or domain standards already make them unambiguous.
 - A claim is made about how the domain works → you MUST check whether the code agrees and surface any contradiction.
 
 ## Recording Resolutions & Three-Gate ADRs

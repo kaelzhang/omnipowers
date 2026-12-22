@@ -15,7 +15,6 @@ Doc-framework site — a documentation site driven by its own navigation manifes
 
 Skill boundaries — `writing-skills` governs skills, `writing-handoffs` governs session handoffs, `writing-plans` governs implementation plans, `researching` governs claim citations inside research files, and `domain-modeling` governs glossary term meanings and ADR gating.
 
-- Writing transient text (chat, commit messages, PR descriptions, review comments) → you SHOULD keep prose clear and link any authoritative document it depends on.
 - Editing a doc-framework site → you MUST follow the host documentation framework's navigation manifest and page conventions rather than imposing Markdown `Loading Map` / `Required Reading` tables or banning config-driven navigation.
 
 ## Entrypoint & Resolver Contract (Repository Markdown Sets)
@@ -40,7 +39,6 @@ No signal matches → <read the smallest plausible document, or ask>.
 
 - Non-routing generated indexes or manifests serve tooling outside reader routing → those artifacts MAY exist, provided the entrypoint does not route readers to them.
 - Writing `Loading Map` rows in a repository Markdown set → task signals MUST describe what the reader is about to do rather than restating document titles, every file in the set MUST appear in `Read` or `Skip unless the task expands`, and any signal pulling in most of the set MUST be split into narrower signals.
-- Writing a `Loading Map` signal → each signal SHOULD resolve to a minimal file set.
 
 ## Paths, Signal Density & Same-Change Obligations
 
@@ -53,5 +51,5 @@ No signal matches → <read the smallest plausible document, or ask>.
 - Using this write-authority exception → you MUST state in your reply the entrypoint's exact path, the exact row or line needed, and obtain explicit user direction under `confirming-with-the-user` before treating the change as done.
 - The repository Markdown set you are about to change has no entrypoint, has multiple entrypoints, or has an entrypoint out of sync with disk → read `@repairing-a-doc-set.md` and apply it.
 - Discovering redundancy, dead paths, or structural defects outside your assigned scope → you MUST report the exact path and defect in your reply and MUST NOT restructure out-of-scope files or host `standards` documents unprompted.
-- A document describes a specific directory or module and the host does not centralize docs → the document SHOULD live in that directory.
+- A document describes a specific directory or module and the host does not centralize docs → the document SHOULD live in that directory unless it spans multiple directories.
 - Creating a new documentation set with no existing home → you MUST use artifact role `design-docs` resolved per `using-omnipowers` (fallback `docs/`), and you MUST NOT introduce a second entrypoint filename where the host already uses one.

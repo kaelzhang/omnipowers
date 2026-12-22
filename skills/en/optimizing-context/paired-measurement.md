@@ -8,8 +8,8 @@ Paired run — two fresh-session dispatches of the identical task brief against 
 
 - Measuring input token changes → you MUST run paired runs rather than comparing across different runners, models, or prompt texts.
 - Before dispatching either side → you MUST verify `git rev-parse "<rev>^{tree}"` and read static file bytes from `git show "<rev>:<path>"`, resolving symlinks within that revision.
-- A simultaneous architecture change would confound the instruction change → you SHOULD measure an instructions-only commit pair separately.
-- Run-to-run variance can flip the verdict → you SHOULD run 3 or more repetitions per task and compare medians.
+- A simultaneous architecture change would confound the instruction change → you SHOULD measure an instructions-only commit pair separately unless the architecture and instruction changes are inseparable.
+- Run-to-run variance can flip the verdict → you SHOULD run 3 or more repetitions per task and compare medians unless a single run already shows a decisive margin far exceeding typical variance.
 
 ## Procedure
 
