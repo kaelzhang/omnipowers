@@ -145,23 +145,42 @@ rc_claude=$?
 [ "$rc_claude" = 2 ] && ok "Claude Code gate exits 2 and ignores nested/string conversationId text" || bad "Claude Code gate exited $rc_claude"
 assert_contains "$claude_err" 'unmet: fix login timeout' "Claude Code gate writes findings to stderr"
 
-# 9. Local commits do NOT trigger unpushed/no-upstream by default; require_push=1 enables check #2
+# 9. local commits trigger unpushed finding by default; no_push=1 opts out; repo without remote is not a finding
 #    (Repo currently has 1 unpushed local commit "add work.txt")
-rep_local="$(cd "$REPO" && bash "$CKPT")"
-assert_not_contains "$rep_local" 'unpushed in repo' "local commits are not flagged as unpushed by default"
+printf 'goal=fix login timeout\n- [ ] fix login timeout\n' > "$REPO/.omnipowers/continuous-mode"
+rep_unpushed="$(cd "$REPO" && bash "$CKPT")"
+assert_contains "$rep_unpushed" 'unpushed in repo: 1 commit' "unpushed local commits are flagged by default"
 
-printf 'goal=fix login timeout\nrequire_push = 1   # explicit push policy\n- [ ] fix login timeout\n' > "$REPO/.omnipowers/continuous-mode"
-rep_push="$(cd "$REPO" && bash "$CKPT")"
-assert_contains "$rep_push" 'unpushed in repo: 1 commit' "require_push=1 enables unpushed check and strips inline # comment"
+printf 'goal=fix login timeout\nno_push = 1   # explicit opt-out\n- [ ] fix login timeout\n' > "$REPO/.omnipowers/continuous-mode"
+rep_nopush="$(cd "$REPO" && bash "$CKPT")"
+assert_not_contains "$rep_nopush" 'unpushed in repo' "no_push=1 suppresses unpushed check and strips inline # comment"
+
+NOREMOTE_REPO="$TMP_DIR/noremote"
+git init -q "$NOREMOTE_REPO"
+git -C "$NOREMOTE_REPO" config user.email t@example.com
+git -C "$NOREMOTE_REPO" config user.name t
+printf '.omnipowers/\n' > "$NOREMOTE_REPO/.gitignore"
+git -C "$NOREMOTE_REPO" add .gitignore && git -C "$NOREMOTE_REPO" commit -qm init
+mkdir -p "$NOREMOTE_REPO/.omnipowers"
+printf 'goal=local only\n- [ ] work\n' > "$NOREMOTE_REPO/.omnipowers/continuous-mode"
+rep_noremote="$(cd "$NOREMOTE_REPO" && bash "$CKPT")"
+assert_not_contains "$rep_noremote" 'unpushed in |no upstream in ' "repository with no remote is not flagged for unpushed/no-upstream"
+rm -rf "$NOREMOTE_REPO"
 git -C "$REPO" push -q origin HEAD
 
-# 10. --gate auto-allows when all acceptance items are checked (- [x], UNMET == 0) per SKILL.md:90
+# 10. --gate does NOT auto-allow when all acceptance items are checked (- [x]) if findings remain;
+#     block_once still prevents deadlock on repeated identical state, and clean state releases immediately
 rm -f "$REPO/.omnipowers/continuous-mode.owner" "$REPO/.omnipowers/continuous-gate.last"
 printf 'goal=deliver feature\n- [x] feature landed\n' > "$REPO/.omnipowers/continuous-mode"
 printf 'untracked_note\n' > "$REPO/notes_extra.txt"
-out_delivered="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
-[ "$out_delivered" = '{"decision":"stop"}' ] && ok "gate auto-allows when all acceptance items are checked (- [x])" || bad "gate blocked after all items checked: $out_delivered"
+out_delivered_dirty="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_delivered_dirty" '"decision":[[:space:]]*"continue"' "gate blocks even when all items are checked if uncommitted findings remain"
+assert_contains "$out_delivered_dirty" 'uncommitted in repo: notes_extra\.txt\(1\)' "gate reports uncommitted finding when all items are checked"
+out_delivered_repeat="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+[ "$out_delivered_repeat" = '{"decision":"stop"}' ] && ok "block_once still releases second identical stop when findings cannot be cleared" || bad "block_once failed on delivered dirty repeat: $out_delivered_repeat"
 rm -f "$REPO/notes_extra.txt"
+out_delivered_clean="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+[ "$out_delivered_clean" = '{"decision":"stop"}' ] && ok "gate releases when all acceptance items are checked and all checks are clean" || bad "gate blocked clean delivered state: $out_delivered_clean"
 
 # 11. Sentinel deadline= support (expired deadline reports in report mode and allows stop in --gate)
 printf 'goal=timed run\ndeadline=2020-01-01T00:00Z # past UTC\n- [ ] long backlog item\n' > "$REPO/.omnipowers/continuous-mode"
@@ -192,6 +211,15 @@ else
 fi
 rm -f "$REPO"/.omnipowers/continuous-gate*.last
 
+# 11c. expired .omnipowers/managed-mode deadline has no effect on checkpoint.sh
+printf 'deadline=2020-01-01T00:00Z\n' > "$REPO/.omnipowers/managed-mode"
+printf 'goal=continue after managed\n- [ ] finish remaining work\n' > "$REPO/.omnipowers/continuous-mode"
+rep_expired_managed="$(cd "$REPO" && bash "$CKPT")"
+assert_not_contains "$rep_expired_managed" 'deadline passed' "expired .omnipowers/managed-mode deadline is ignored in report mode"
+out_expired_managed_gate="$(cd "$REPO/.agents" && printf '{"conversationId":"conv-a","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_expired_managed_gate" '"decision":[[:space:]]*"continue"' "expired .omnipowers/managed-mode deadline does not release --gate"
+rm -f "$REPO/.omnipowers/managed-mode" "$REPO"/.omnipowers/continuous-gate*.last
+
 # 12. Worktree sentinel discovery via --git-common-dir + worktree defects= priority + relative repo= from .agents/ (I-3)
 printf '## Defects\n- [ ] tracked defect item\n' > "$REPO/defects.md"
 git -C "$REPO" add defects.md && git -C "$REPO" commit -qm "add defects.md"
@@ -202,6 +230,7 @@ git -C "$WT_DIR" add defects.md && git -C "$WT_DIR" commit -qm "resolve defect i
 
 printf 'goal=worktree goal\ndefects=defects.md\n- [x] finish wt item\n' > "$REPO/.omnipowers/continuous-mode"
 rep_wt="$(cd "$WT_DIR" && bash "$CKPT")"
+assert_contains "$rep_wt" 'Mode goal: worktree goal' "linked worktree discovers sentinel via --git-common-dir"
 assert_not_contains "$rep_wt" 'open items in defects\.md' "linked worktree prioritizes its own updated defects= file over main checkout (I-3)"
 rep_main_def="$(cd "$REPO" && bash "$CKPT")"
 assert_contains "$rep_main_def" 'open items in defects\.md: 1' "main checkout still reports its own unresolved defects= file"
@@ -222,7 +251,7 @@ assert_contains "$out_rel_repo" 'uncommitted in peer-repo: peer\.txt\(1\)' "rela
 rm -rf "$PEER_REPO"
 rm -f "$REPO"/.omnipowers/continuous-gate*.last
 
-# 13. Check #3: JS/TS and Python untracked referenced files + root Rust mod
+# 13. Check #3: JS/TS and Python untracked referenced files + root Rust mod run every round even when UNMET > 0
 printf "import { runHelper } from './js_untracked_mod';\nexport function entryMain() { return runHelper(); }\n" > "$REPO/src/app.ts"
 printf "from pkg import py_untracked_helper\n" > "$REPO/src/app.py"
 printf "pub mod rs_root_mod;\n" > "$REPO/lib.rs"
@@ -231,45 +260,18 @@ git -C "$REPO" add src/app.ts src/app.py lib.rs && git -C "$REPO" commit -qm "co
 printf "export function runHelper() { return 1; }\n" > "$REPO/src/js_untracked_mod.ts"
 printf "def call_it(): return 2\n" > "$REPO/src/py_untracked_helper.py"
 printf "pub fn root_fn() {}\n" > "$REPO/rs_root_mod.rs"
-printf 'goal=check untracked imports\n- [x] done\n' > "$REPO/.omnipowers/continuous-mode"
+printf 'goal=check untracked imports\n- [ ] still working\n' > "$REPO/.omnipowers/continuous-mode"
 rep_untracked="$(cd "$REPO" && bash "$CKPT")"
-assert_contains "$rep_untracked" 'untracked but referenced by committed code: src/js_untracked_mod\.ts' "detects untracked TS module imported by committed TS"
-assert_contains "$rep_untracked" 'untracked but referenced by committed code: src/py_untracked_helper\.py' "detects untracked Python module imported via from-import"
-assert_contains "$rep_untracked" 'untracked but referenced by committed code: rs_root_mod\.rs' "detects untracked root Rust module (d='.' fix)"
+assert_contains "$rep_untracked" 'untracked but referenced by committed code: src/js_untracked_mod\.ts' "detects untracked TS module imported by committed TS while items are open"
+assert_contains "$rep_untracked" 'untracked but referenced by committed code: src/py_untracked_helper\.py' "detects untracked Python module imported via from-import while items are open"
+assert_contains "$rep_untracked" 'untracked but referenced by committed code: rs_root_mod\.rs' "detects untracked root Rust module while items are open"
 rm -f "$REPO/src/js_untracked_mod.ts" "$REPO/src/py_untracked_helper.py" "$REPO/rs_root_mod.rs"
 
-# 14. Check #5: diff-only symbol extraction, private-helper exclusion, and non-test filename accuracy
-printf 'pub fn preexisting_unreferenced() {}\n' > "$REPO/src/latest.rs"
-git -C "$REPO" add src/latest.rs && git -C "$REPO" commit -qm "pre-existing symbol before base"
-base_sha="$(git -C "$REPO" rev-parse HEAD)"
-
-cat >> "$REPO/src/latest.rs" <<'EOF'
-fn private_helper_used() -> i32 { 42 }
-pub fn unused_symbol_xyz() -> i32 { private_helper_used() }
-pub async fn unused_async_rust() -> i32 { 7 }
-pub(crate) async fn unused_crate_async_rust() -> i32 { 9 }
-pub async fn used_in_non_ascii() -> i32 { 11 }
-EOF
-printf 'pub fn call_non_ascii() -> i32 { crate::latest::used_in_non_ascii() }\n' > "$REPO/src/模块.rs"
-git -C "$REPO" add src/latest.rs "src/模块.rs" && git -C "$REPO" commit -qm "add private helper + sync/async pub fns + non-ascii caller"
-
-printf 'goal=ship lib\nbase = %s   # base commit with inline comment\n- [ ] finish wiring\n' "$base_sha" > "$REPO/.omnipowers/continuous-mode"
-rep_open="$(cd "$REPO" && bash "$CKPT")"
-assert_not_contains "$rep_open" 'defined but never referenced' "skips symbol scan while acceptance items remain open"
-
-printf 'goal=ship lib\nbase = %s   # base commit with inline comment\n- [x] finish wiring\n' "$base_sha" > "$REPO/.omnipowers/continuous-mode"
-rep_done="$(cd "$REPO" && bash "$CKPT")"
-assert_contains "$rep_done" 'defined but never referenced outside src/latest\.rs: unused_symbol_xyz' "flags added unused exported symbol even in file named latest.rs"
-assert_contains "$rep_done" 'defined but never referenced outside src/latest\.rs: unused_async_rust' "flags added unused Rust pub async fn (M-1)"
-assert_contains "$rep_done" 'defined but never referenced outside src/latest\.rs: unused_crate_async_rust' "flags added unused Rust pub(crate) async fn (M-1)"
-assert_not_contains "$rep_done" 'used_in_non_ascii' "core.quotePath=false finds references inside non-ASCII paths without self-match false negatives (M-1)"
-assert_not_contains "$rep_done" 'preexisting_unreferenced' 'Check #5 ignores symbols that existed at $BASE (diff-only)'
-assert_not_contains "$rep_done" 'private_helper_used' "Check #5 ignores non-exported private helpers called inside the same file"
-
-# 14b. Delivered empty-queue report disarm hint includes continuous-gate*.last (I-1)
-clean_sha="$(git -C "$REPO" rev-parse HEAD)"
-printf 'goal=all clean\nbase=%s\n- [x] shipped\n' "$clean_sha" > "$REPO/.omnipowers/continuous-mode"
+# 14. Delivered empty-queue report disarm hint includes continuous-gate*.last (I-1)
+git -C "$REPO" push -q origin HEAD
+printf 'goal=all clean\n- [x] shipped\n' > "$REPO/.omnipowers/continuous-mode"
 rep_disarm="$(cd "$REPO" && bash "$CKPT")"
+assert_contains "$rep_disarm" 'checkpoint: queue empty — nothing uncommitted, unpushed, or open\.' "empty-queue message matches active checks"
 assert_contains "$rep_disarm" 'continuous-gate\*\.last' "disarm hint cleans up continuous-gate*.last markers (I-1)"
 
 # 15. Content checks on installing-the-gate.md (en & zh-CN)
@@ -325,14 +327,13 @@ out_ng_armed_gate2="$(cd "$NONGIT_DIR" && printf '{"conversationId":"c-ng","term
   || bad "armed non-Git project directory --gate failed block_once release: $out_ng_armed_gate2"
 
 # 19. Monorepo subdirectory <project-root> resolves its own sentinel, normalizes REPOS to Git worktree root,
-#     exempts subdir gate files, re-blocks on sibling-dir untracked edits, and runs Check #5 symbol scan (Pass-8/9)
+#     exempts subdir gate files, and re-blocks on sibling-dir untracked edits (Pass-8/9)
 rm -rf "$REPO/.omnipowers"
 SUBPROJ="$REPO/apps/web"
-SUB_BASE="$(git -C "$REPO" rev-parse HEAD)"
 mkdir -p "$SUBPROJ/.omnipowers" "$SUBPROJ/.agents/hooks" "$SUBPROJ/src" "$REPO/packages/shared"
 cp "$CKPT" "$SUBPROJ/.agents/hooks/checkpoint.sh"
 printf '{"continuous-work-mode":{"Stop":[]}}\n' > "$SUBPROJ/.agents/hooks.json"
-printf 'goal=subproject goal\nbase=%s\n- [ ] subproject item\n' "$SUB_BASE" > "$SUBPROJ/.omnipowers/continuous-mode"
+printf 'goal=subproject goal\n- [ ] subproject item\n' > "$SUBPROJ/.omnipowers/continuous-mode"
 out_sub_gate="$(cd "$SUBPROJ" && printf '{"conversationId":"c-sub","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./.agents/hooks/checkpoint.sh --gate)"
 assert_contains "$out_sub_gate" "unmet: subproject item" "monorepo subdirectory <project-root> resolves its own sentinel instead of outer git root"
 rm -f "$SUBPROJ/.omnipowers/continuous-gate"*.last
@@ -350,13 +351,6 @@ printf 'v = 2\n' > "$REPO/packages/shared/sibling_untracked.py"
 out_sib2="$(cd "$SUBPROJ" && printf '{"conversationId":"c-sub","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash ./.agents/hooks/checkpoint.sh --gate)"
 assert_contains "$out_sib2" '"decision":[[:space:]]*"continue"' "monorepo stop #2 re-blocks when sibling-dir untracked file changes"
 rm -f "$REPO/packages/shared/sibling_untracked.py"
-
-# Check #5 unreferenced symbol scan works inside monorepo subdirectory when UNMET == 0
-printf 'pub fn orphan_subproj_symbol() {}\n' > "$SUBPROJ/src/orphan.rs"
-git -C "$REPO" add apps/web/src/orphan.rs && git -C "$REPO" commit -qm "add orphan_subproj_symbol"
-printf 'goal=subproject goal\nbase=%s\n- [x] subproject item\n' "$SUB_BASE" > "$SUBPROJ/.omnipowers/continuous-mode"
-rep_sub_sym="$(cd "$SUBPROJ" && bash ./.agents/hooks/checkpoint.sh)"
-assert_contains "$rep_sub_sym" "defined but never referenced outside apps/web/src/orphan.rs: orphan_subproj_symbol" "monorepo subdirectory Check #5 scans added symbols against Git worktree root"
 rm -rf "$SUBPROJ" "$REPO/packages"
 
 # 20. Disarmed repository with dirty files does not falsely print 'Every acceptance item is checked. Delivered -> disarm now' (Pass-8 I-2)
@@ -378,5 +372,76 @@ if [ "$(id -u 2>/dev/null || echo 1)" != "0" ]; then
     || bad "read-only .omnipowers blocked without persisting marker: $out_ro"
   rm -rf "$REPO/.omnipowers"
 fi
+
+# 22. Detached HEAD unpushed check: all-remote detached HEAD is clean; local detached commit is flagged and gated
+DETACH_REPO="$TMP_DIR/detach_repo"
+git clone -q "$REMOTE" "$DETACH_REPO"
+git -C "$DETACH_REPO" config user.email t@example.com
+git -C "$DETACH_REPO" config user.name t
+mkdir -p "$DETACH_REPO/.omnipowers"
+printf 'goal=detached head check\n- [x] shipped\n' > "$DETACH_REPO/.omnipowers/continuous-mode"
+git -C "$DETACH_REPO" checkout -q --detach HEAD
+rep_detach_clean="$(cd "$DETACH_REPO" && bash "$CKPT")"
+assert_not_contains "$rep_detach_clean" 'unpushed in |no upstream in ' "detached HEAD whose commits are all on a remote gives no unpushed finding"
+out_detach_clean_gate="$(cd "$DETACH_REPO" && printf '{"conversationId":"c-detach","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+[ "$out_detach_clean_gate" = '{"decision":"stop"}' ] \
+  && ok "detached HEAD with all commits on remote allows stop in --gate" \
+  || bad "detached HEAD with all commits on remote was blocked: $out_detach_clean_gate"
+
+printf 'local detached change\n' > "$DETACH_REPO/detached_only.txt"
+git -C "$DETACH_REPO" add detached_only.txt && git -C "$DETACH_REPO" commit -qm "detached local commit"
+rep_detach_local="$(cd "$DETACH_REPO" && bash "$CKPT")"
+assert_contains "$rep_detach_local" 'unpushed in detach_repo: 1 commit\(s\) on detached HEAD' "detached HEAD local unpushed commit is flagged in report mode"
+out_detach_local_gate="$(cd "$DETACH_REPO" && printf '{"conversationId":"c-detach","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+assert_contains "$out_detach_local_gate" '"decision":[[:space:]]*"continue"' "detached HEAD local unpushed commit blocks in --gate mode"
+rm -rf "$DETACH_REPO"
+
+# 23. Exempt regex literal dots: lookalike paths are neither exempted from uncommitted check nor dropped from state digest
+EXEMPT_REPO="$TMP_DIR/exempt_repo"
+git clone -q "$REMOTE" "$EXEMPT_REPO"
+git -C "$EXEMPT_REPO" config user.email t@example.com
+git -C "$EXEMPT_REPO" config user.name t
+mkdir -p "$EXEMPT_REPO/.omnipowers" "$EXEMPT_REPO/xomnipowers" "$EXEMPT_REPO/Xagents"
+printf 'goal=exempt literal dot check\n- [x] done\n' > "$EXEMPT_REPO/.omnipowers/continuous-mode"
+printf 'important v1\n' > "$EXEMPT_REPO/xomnipowers/important.txt"
+printf 'hooks v1\n' > "$EXEMPT_REPO/Xagents/hooksXjson"
+rep_lookalike="$(cd "$EXEMPT_REPO" && bash "$CKPT")"
+assert_contains "$rep_lookalike" 'uncommitted in exempt_repo:.*xomnipowers\(1\)' "lookalike xomnipowers/ path is not exempted from uncommitted check"
+assert_contains "$rep_lookalike" 'uncommitted in exempt_repo:.*Xagents\(1\)' "lookalike Xagents/hooksXjson path is not exempted from uncommitted check"
+
+# State digest coverage: editing untracked lookalike files changes state_payload and re-blocks block_once
+printf 'goal=exempt digest check\n- [ ] keep working\n' > "$EXEMPT_REPO/.omnipowers/continuous-mode"
+rm -f "$EXEMPT_REPO/.omnipowers/continuous-gate"*.last "$EXEMPT_REPO/.omnipowers/continuous-mode.owner"
+out_ex1="$(cd "$EXEMPT_REPO" && printf '{"conversationId":"c-exempt","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+assert_contains "$out_ex1" '"decision":[[:space:]]*"continue"' "stop #1 blocks with lookalike untracked files present"
+printf 'important v2\n' > "$EXEMPT_REPO/xomnipowers/important.txt"
+out_ex2="$(cd "$EXEMPT_REPO" && printf '{"conversationId":"c-exempt","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+assert_contains "$out_ex2" '"decision":[[:space:]]*"continue"' "stop #2 re-blocks when untracked xomnipowers/important.txt changes in state digest"
+printf 'hooks v2\n' > "$EXEMPT_REPO/Xagents/hooksXjson"
+out_ex3="$(cd "$EXEMPT_REPO" && printf '{"conversationId":"c-exempt","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+assert_contains "$out_ex3" '"decision":[[:space:]]*"continue"' "stop #3 re-blocks when untracked Xagents/hooksXjson changes in state digest"
+rm -rf "$EXEMPT_REPO"
+
+# 24. Empty-queue release clears $MARKER so re-entering the same open state blocks on first stop
+REOPEN_REPO="$TMP_DIR/reopen_repo"
+git clone -q "$REMOTE" "$REOPEN_REPO"
+git -C "$REOPEN_REPO" config user.email t@example.com
+git -C "$REOPEN_REPO" config user.name t
+mkdir -p "$REOPEN_REPO/.omnipowers"
+printf 'goal=reopen marker check\n- [ ] item A\n' > "$REOPEN_REPO/.omnipowers/continuous-mode"
+out_ro1="$(cd "$REOPEN_REPO" && printf '{"conversationId":"c-reopen","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+assert_contains "$out_ro1" '"decision":[[:space:]]*"continue"' "stop #1 blocks on open item A and writes marker"
+printf 'goal=reopen marker check\n- [x] item A\n' > "$REOPEN_REPO/.omnipowers/continuous-mode"
+out_ro2="$(cd "$REOPEN_REPO" && printf '{"conversationId":"c-reopen","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+[ "$out_ro2" = '{"decision":"stop"}' ] \
+  && ok "stop #2 releases when queue becomes empty" \
+  || bad "stop #2 did not release on empty queue: $out_ro2"
+[ ! -f "$REOPEN_REPO/.omnipowers/continuous-gate.last" ] \
+  && ok 'empty-queue release removes stale $MARKER' \
+  || bad 'empty-queue release left stale $MARKER behind'
+printf 'goal=reopen marker check\n- [ ] item A\n' > "$REOPEN_REPO/.omnipowers/continuous-mode"
+out_ro3="$(cd "$REOPEN_REPO" && printf '{"conversationId":"c-reopen","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' | bash "$CKPT" --gate)"
+assert_contains "$out_ro3" '"decision":[[:space:]]*"continue"' "stop #3 blocks again when item A is re-opened after empty-queue release"
+rm -rf "$REOPEN_REPO"
 
 summary

@@ -12,11 +12,10 @@
 #
 #   mkdir -p .omnipowers && cat > .omnipowers/continuous-mode <<EOF
 #   goal=<one line: what this mode delivers>
-#   base=<sha of the commit the mode started from>
 #   defects=<path to a checklist file>     # repeatable, optional
 #   repo=<path to another repo to watch>   # repeatable, optional
-#   require_push=1                         # optional; default keeps commits local
-#   deadline=<ISO-8601 UTC or epoch>       # optional; managed-mode expiry
+#   no_push=1                              # optional; opt out when user forbids push or host vcs specifies another time/place
+#   deadline=<ISO-8601 UTC or epoch>       # optional; UTC deadline
 #   - [ ] <observable acceptance item>
 #   EOF
 #
@@ -249,7 +248,7 @@ add_repo() {
   REPOS+=("$candidate")
 }
 
-BASE=""; GOAL=""; DEADLINE=""; REQUIRE_PUSH=0; DEFECTS=(); REPOS=()
+GOAL=""; DEADLINE=""; NO_PUSH=0; DEFECTS=(); REPOS=()
 add_repo "$ROOT"
 [ "$WORK_ROOT" != "$ROOT" ] && add_repo "$WORK_ROOT"
 
@@ -259,7 +258,6 @@ if [ -f "$SENTINEL" ]; then
     case "$k" in
       ""|\#*|-*|\**) continue ;;
       goal)         GOAL="$(trim "${v:-}")" ;;
-      base)         BASE="$(strip_comment "${v:-}")" ;;
       defects)      v="$(strip_comment "${v:-}")"; [ -n "$v" ] && DEFECTS+=("$v") ;;
       repo)
         v="$(strip_comment "${v:-}")"
@@ -272,25 +270,12 @@ if [ -f "$SENTINEL" ]; then
         fi
         ;;
       deadline)     DEADLINE="$(strip_comment "${v:-}")" ;;
-      require_push)
+      no_push)
         v="$(printf '%s' "$(strip_comment "${v:-}")" | tr '[:upper:]' '[:lower:]')"
-        case "$v" in 1|true|yes|required) REQUIRE_PUSH=1 ;; esac
-        ;;
-      push)
-        v="$(printf '%s' "$(strip_comment "${v:-}")" | tr '[:upper:]' '[:lower:]')"
-        case "$v" in required|1|true|yes) REQUIRE_PUSH=1 ;; esac
+        case "$v" in 1|true|yes) NO_PUSH=1 ;; esac
         ;;
     esac
   done < "$SENTINEL"
-fi
-
-if [ -z "$DEADLINE" ] && [ -f "$ROOT/.omnipowers/managed-mode" ]; then
-  while IFS='=' read -r k v || [ -n "$k" ]; do
-    k="$(trim "$k")"
-    if [ "$k" = "deadline" ]; then
-      DEADLINE="$(strip_comment "${v:-}")"
-    fi
-  done < "$ROOT/.omnipowers/managed-mode"
 fi
 
 deadline_is_passed() {
@@ -365,7 +350,6 @@ if [ "$MODE" = gate ]; then
   fi
   [ "$DEADLINE_PASSED" = 1 ] && gate_allow
 fi
-[ -n "$BASE" ] || BASE=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)
 
 FINDINGS=()
 add() { FINDINGS+=("$1"); }
@@ -388,21 +372,17 @@ if [ -f "$SENTINEL" ]; then
   fi
 fi
 
-# Per SKILL.md (Permitted Round Ends & Disarming), once every acceptance item is
-# checked (at least one - [x] and zero - [ ]), delivery disarms in that same round.
-if [ "$MODE" = gate ] && [ "$UNMET" -eq 0 ] && [ "$MET" -ge 1 ]; then
-  gate_allow
-fi
-
+# Delivery is released only when all checks below produce zero findings
+# (per-state block_once still prevents deadlock if a finding cannot be cleared).
 EXEMPT_STATUS_RE='(^|/)(\.omnipowers/|\.agents/hooks\.json$|\.agents/hooks/checkpoint\.sh$|\.claude/hooks/checkpoint\.sh$|\.claude/settings\.local\.json$|\.claude/settings\.json$)'
-TEST_PATH_RE='(^|/)(tests?|__tests__|specs?)(/|$)|(\.|_)(test|spec)\.'
 
 # 1. Uncommitted work, per top-level module.
 for repo in ${REPOS[@]+"${REPOS[@]}"}; do
   git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 || continue
   label=$(basename "$repo")
   dirty=$(git -C "$repo" -c core.quotePath=false status --porcelain -uall 2>/dev/null \
-          | awk -v exempt="$EXEMPT_STATUS_RE" '{
+          | EXEMPT_STATUS_RE="$EXEMPT_STATUS_RE" awk '{
+              exempt = ENVIRON["EXEMPT_STATUS_RE"]
               xy = substr($0, 1, 2)
               p = substr($0, 4)
               if (xy ~ /[RC]/) sub(/^.* -> /, "", p)
@@ -412,85 +392,87 @@ for repo in ${REPOS[@]+"${REPOS[@]}"}; do
           | awk '{ printf "%s(%s) ", $2, $1 }')
   [ -n "$dirty" ] && add "uncommitted in $label: $dirty"
 
-  # 2. Commits that exist only locally — gated on explicit require_push=1 / push=required
-  #    because committing-work keeps commits local by default.
-  if [ "$REQUIRE_PUSH" = 1 ]; then
+  # 2. Commits that exist only locally — enabled by default unless no_push=1 is set;
+  #    a repository with no configured remote is not a finding.
+  if [ "$NO_PUSH" != 1 ] && [ -n "$(git -C "$repo" remote 2>/dev/null)" ]; then
     if git -C "$repo" rev-parse '@{u}' >/dev/null 2>&1; then
       n=$(git -C "$repo" rev-list --count '@{u}..HEAD' 2>/dev/null)
       [ "${n:-0}" -gt 0 ] && add "unpushed in $label: $n commit(s)"
-    else
+    elif git -C "$repo" rev-parse --verify HEAD >/dev/null 2>&1; then
       br=$(git -C "$repo" branch --show-current 2>/dev/null)
-      [ -n "$br" ] && add "no upstream in $label: branch '$br' has never been pushed"
+      if [ -n "$br" ]; then
+        add "no upstream in $label: branch '$br' has never been pushed"
+      else
+        n=$(git -C "$repo" rev-list --count HEAD --not --remotes 2>/dev/null)
+        [ "${n:-0}" -gt 0 ] && add "unpushed in $label: $n commit(s) on detached HEAD"
+      fi
     fi
   fi
 
-  # 3. Untracked files that committed code already references — run only when
-  #    open acceptance items reach 0 so intermediate stops stay sub-second.
-  if [ "$UNMET" -eq 0 ]; then
-    untracked_scan=$(git -C "$repo" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null | head -40)
-    if [ -n "$untracked_scan" ]; then
-      while IFS= read -r f; do
-        [ -n "$f" ] || continue
-        case "$f" in .omnipowers/*|*/.omnipowers/*|.agents/hooks/*|*/.agents/hooks/*|.claude/hooks/*|*/.claude/hooks/*) continue ;; esac
-        case "$f" in
-          *.rs|*.swift|*.c|*.h|*.cpp|*.hpp|*.mm|*.py|*.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.go|*.sh|*.proto) ;;
-          *) continue ;;
-        esac
-        stem=$(basename "$f"); stem="${stem%.*}"
-        [ ${#stem} -ge 4 ] || continue
-        esc_stem=$(printf '%s' "$stem" | sed -E 's/[][(){}.^$*+?|\\]/\\&/g')
-        scope_args=("." ":!*.md" ":!*.txt")
-        pat=""
-        case "$f" in
-          *.rs)
-            pat="^ *(pub[^ ]* )?mod +${esc_stem} *;"
-            d=$(dirname "$f")
-            if [ "$d" = "." ]; then
-              scope_args=("lib.rs" "main.rs")
-            else
-              scope_args=("${d}.rs" "${d}/mod.rs" "${d}/lib.rs" "${d}/main.rs")
-            fi
-            ;;
-          *.py)
-            pat="(^|[^.[:alnum:]_])(import[[:space:]]+${esc_stem}([^[:alnum:]_]|$)|from[[:space:]]+[A-Za-z0-9_.]*${esc_stem}[[:space:]]+import([^[:alnum:]_]|$)|from[[:space:]]+[A-Za-z0-9_.]+[[:space:]]+import([[:space:]]+|[^#]*[^[:alnum:]_#])${esc_stem}([^[:alnum:]_]|$))"
-            ;;
-          *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs)
-            pat="(from[[:space:]]+|import[[:space:]]+|require\([[:space:]]*|import\([[:space:]]*)['\"]([^'\"]*/)?${esc_stem}(\.[A-Za-z0-9]+)?['\"]"
-            ;;
-          *.go)
-            pat="\"([^\"]*/)?${esc_stem}(\.go)?\""
-            ;;
-          *.sh)
-            pat="(^|[[:space:];&|])(source|\.)[[:space:]]+[^[:space:];]*${esc_stem}(\.sh)?([[:space:];&|]|$)"
-            ;;
-          *)
-            pat="[\"<][^\"<>]*${esc_stem}\.[A-Za-z0-9_]+[\">]"
-            ;;
-        esac
-        referenced=0
-        if git -C "$repo" grep --no-color -l -E -- "$pat" HEAD -- "${scope_args[@]}" >/dev/null 2>&1; then
-          referenced=1
-        elif [[ "$f" == *.go ]] && [ -f "$repo/$f" ]; then
+  # 3. Untracked files that committed code already references — run every round.
+  untracked_scan=$(git -C "$repo" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null | head -40)
+  if [ -n "$untracked_scan" ]; then
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      case "$f" in .omnipowers/*|*/.omnipowers/*|.agents/hooks/*|*/.agents/hooks/*|.claude/hooks/*|*/.claude/hooks/*) continue ;; esac
+      case "$f" in
+        *.rs|*.swift|*.c|*.h|*.cpp|*.hpp|*.mm|*.py|*.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.go|*.sh|*.proto) ;;
+        *) continue ;;
+      esac
+      stem=$(basename "$f"); stem="${stem%.*}"
+      [ ${#stem} -ge 4 ] || continue
+      esc_stem=$(printf '%s' "$stem" | sed -E 's/[][(){}.^$*+?|\\]/\\&/g')
+      scope_args=("." ":!*.md" ":!*.txt")
+      pat=""
+      case "$f" in
+        *.rs)
+          pat="^ *(pub[^ ]* )?mod +${esc_stem} *;"
           d=$(dirname "$f")
-          go_scope=(":(glob)*.go")
-          [ "$d" != "." ] && go_scope=(":(glob)${d}/*.go")
-          go_syms=$(sed -En 's/^[[:space:]]*(func([[:space:]]+\([^)]*\))?|type|var|const)[[:space:]]+([A-Za-z_][A-Za-z0-9_]*).*/\3/p' "$repo/$f" 2>/dev/null | head -15)
-          if [ -n "$go_syms" ]; then
-            while IFS= read -r gsym; do
-              [ ${#gsym} -ge 4 ] || continue
-              case "$gsym" in main|init) continue ;; esac
-              if git -C "$repo" grep --no-color -l -w -- "$gsym" HEAD -- "${go_scope[@]}" >/dev/null 2>&1; then
-                referenced=1
-                break
-              fi
-            done <<< "$go_syms"
+          if [ "$d" = "." ]; then
+            scope_args=("lib.rs" "main.rs")
+          else
+            scope_args=("${d}.rs" "${d}/mod.rs" "${d}/lib.rs" "${d}/main.rs")
           fi
+          ;;
+        *.py)
+          pat="(^|[^.[:alnum:]_])(import[[:space:]]+${esc_stem}([^[:alnum:]_]|$)|from[[:space:]]+[A-Za-z0-9_.]*${esc_stem}[[:space:]]+import([^[:alnum:]_]|$)|from[[:space:]]+[A-Za-z0-9_.]+[[:space:]]+import([[:space:]]+|[^#]*[^[:alnum:]_#])${esc_stem}([^[:alnum:]_]|$))"
+          ;;
+        *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs)
+          pat="(from[[:space:]]+|import[[:space:]]+|require\([[:space:]]*|import\([[:space:]]*)['\"]([^'\"]*/)?${esc_stem}(\.[A-Za-z0-9]+)?['\"]"
+          ;;
+        *.go)
+          pat="\"([^\"]*/)?${esc_stem}(\.go)?\""
+          ;;
+        *.sh)
+          pat="(^|[[:space:];&|])(source|\.)[[:space:]]+[^[:space:];]*${esc_stem}(\.sh)?([[:space:];&|]|$)"
+          ;;
+        *)
+          pat="[\"<][^\"<>]*${esc_stem}\.[A-Za-z0-9_]+[\">]"
+          ;;
+      esac
+      referenced=0
+      if git -C "$repo" grep --no-color -l -E -- "$pat" HEAD -- "${scope_args[@]}" >/dev/null 2>&1; then
+        referenced=1
+      elif [[ "$f" == *.go ]] && [ -f "$repo/$f" ]; then
+        d=$(dirname "$f")
+        go_scope=(":(glob)*.go")
+        [ "$d" != "." ] && go_scope=(":(glob)${d}/*.go")
+        go_syms=$(sed -En 's/^[[:space:]]*(func([[:space:]]+\([^)]*\))?|type|var|const)[[:space:]]+([A-Za-z_][A-Za-z0-9_]*).*/\3/p' "$repo/$f" 2>/dev/null | head -15)
+        if [ -n "$go_syms" ]; then
+          while IFS= read -r gsym; do
+            [ ${#gsym} -ge 4 ] || continue
+            case "$gsym" in main|init) continue ;; esac
+            if git -C "$repo" grep --no-color -l -w -- "$gsym" HEAD -- "${go_scope[@]}" >/dev/null 2>&1; then
+              referenced=1
+              break
+            fi
+          done <<< "$go_syms"
         fi
-        if [ "$referenced" = 1 ]; then
-          add "untracked but referenced by committed code: $f"
-        fi
-      done <<< "$untracked_scan"
-    fi
+      fi
+      if [ "$referenced" = 1 ]; then
+        add "untracked but referenced by committed code: $f"
+      fi
+    done <<< "$untracked_scan"
   fi
 done
 
@@ -510,60 +492,13 @@ for d in ${DEFECTS[@]+"${DEFECTS[@]}"}; do
   [ "$n" -gt 0 ] && add "open items in $d: $n"
 done
 
-# 5. Capability built with no way in: a symbol added since $BASE, referenced
-#    nowhere outside the file that defines it (run at delivery when UNMET == 0).
-if [ "$UNMET" -eq 0 ] && [ -n "$BASE" ]; then
-  for repo in ${REPOS[@]+"${REPOS[@]}"}; do
-    git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 || continue
-    repo_base="$BASE"
-    git -C "$repo" rev-parse --verify "${repo_base}^{commit}" >/dev/null 2>&1 || continue
-    changed=$({ git -C "$repo" -c core.quotePath=false diff --no-ext-diff --no-color --name-only "$repo_base"..HEAD 2>/dev/null
-                git -C "$repo" -c core.quotePath=false diff --no-ext-diff --no-color --name-only "$repo_base" 2>/dev/null; } | sort -u | head -25)
-    if [ -n "$changed" ]; then
-      while IFS= read -r f; do
-        [ -n "$f" ] && [ -f "$repo/$f" ] || continue
-        case "$f" in *.md|*.txt|*.json|*.lock|*.toml|*.yaml|*.yml) continue ;; esac
-        printf '%s\n' "$f" | grep -Eq -i "$TEST_PATH_RE" && continue
-        is_go=0
-        case "$f" in *.go) is_go=1 ;; esac
-        added_syms=$(git -C "$repo" diff --no-ext-diff --no-color -U0 "$repo_base" -- "$f" 2>/dev/null \
-          | awk '/^\+\+\+/{next} /^\+/{print substr($0, 2)}' \
-          | grep -hoE '^[[:space:]]*(export[[:space:]]+(default[[:space:]]+)?)?(pub(\([^)]*\))?[[:space:]]+)?(async[[:space:]]+)?(function|const|class|def|fn|func|type|interface)[[:space:]]+[A-Za-z_][A-Za-z0-9_]*' 2>/dev/null \
-          | awk -v is_go="$is_go" '{
-              sym = $NF
-              is_pub = 0
-              if ($0 ~ /^[[:space:]]*export[[:space:]]+/ || $0 ~ /^[[:space:]]*pub([[:space:]]|\()/) is_pub = 1
-              if (is_go == 1 && sym ~ /^[A-Z]/) is_pub = 1
-              printf "%d\t%s\n", is_pub, sym
-            }' | sort -t$'\t' -k2,2 -k1,1nr | awk -F'\t' '!seen[$2]++' | head -12)
-        [ -n "$added_syms" ] || continue
-        while IFS=$'\t' read -r is_exp sym; do
-          [ ${#sym} -ge 4 ] || continue
-          if [ "$is_exp" != "1" ]; then
-            self_hits=$(grep -ow -- "$sym" "$repo/$f" 2>/dev/null | wc -l | tr -d ' ')
-            [ "${self_hits:-0}" -le 1 ] || continue
-          fi
-          hits=$(git -C "$repo" -c core.quotePath=false grep --no-color -l -w -- "$sym" 2>/dev/null \
-                 | grep -v -Fx -- "$f" \
-                 | grep -Ev -i "$TEST_PATH_RE" \
-                 | head -1)
-          if [ -z "$hits" ]; then
-            label_f="$f"
-            [ "$repo" != "${REPOS[0]}" ] && label_f="$(basename "$repo")/$f"
-            add "defined but never referenced outside $label_f: $sym"
-          fi
-        done <<< "$added_syms"
-      done <<< "$changed"
-    fi
-  done
-fi
-
 if [ "${#FINDINGS[@]}" -eq 0 ]; then
   if [ "$MODE" = report ]; then
-    echo "checkpoint: queue empty — nothing uncommitted, unreferenced, or open."
-    [ -f "$SENTINEL" ] && [ "$MET" -ge 1 ] && echo "Every acceptance item is checked. Delivered → disarm now: remove the hook registration, installed checkpoint.sh, and rm -f $SENTINEL $OWNER \"$ROOT\"/.omnipowers/continuous-gate*.last"
+    echo "checkpoint: queue empty — nothing uncommitted, unpushed, or open."
+    [ -f "$SENTINEL" ] && [ "$MET" -ge 1 ] && echo "Every acceptance item is checked and all checks are clean. Delivered → disarm now: remove the hook registration, installed checkpoint.sh, and rm -f $SENTINEL $OWNER \"$ROOT\"/.omnipowers/continuous-gate*.last"
     exit 0
   fi
+  rm -f "$MARKER" 2>/dev/null || true
   gate_allow
 fi
 
@@ -577,9 +512,8 @@ report() {
   if [ "$UNMET" -gt 0 ]; then
     echo "$UNMET acceptance item(s) open — the mode is not delivered."
   elif [ -f "$SENTINEL" ] && [ "$MET" -ge 1 ]; then
-    echo "Every acceptance item is checked. Delivered → disarm now (remove the hook"
-    echo "registration, installed checkpoint.sh, and sentinel files), and report the rest"
-    echo "as follow-up. Findings do not extend the mode."
+    echo "Every acceptance item is checked, but findings remain — clear what is"
+    echo "clearable before disarming."
   fi
 }
 
@@ -599,7 +533,8 @@ state_payload="$(
     printf '== %s ==\n' "$repo"
     git -C "$repo" rev-parse HEAD 2>/dev/null || true
     git -C "$repo" -c core.quotePath=false status --porcelain -uall 2>/dev/null \
-      | awk -v exempt="$EXEMPT_STATUS_RE" '{
+      | EXEMPT_STATUS_RE="$EXEMPT_STATUS_RE" awk '{
+          exempt = ENVIRON["EXEMPT_STATUS_RE"]
           xy = substr($0, 1, 2)
           p = substr($0, 4)
           if (xy ~ /[RC]/) sub(/^.* -> /, "", p)
@@ -609,7 +544,7 @@ state_payload="$(
     git -C "$repo" diff --no-ext-diff --no-color 2>/dev/null | git hash-object --stdin 2>/dev/null || true
     git -C "$repo" diff --no-ext-diff --no-color --cached 2>/dev/null | git hash-object --stdin 2>/dev/null || true
     git -C "$repo" -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null \
-      | awk -v exempt="$EXEMPT_STATUS_RE" '$0 !~ exempt' \
+      | EXEMPT_STATUS_RE="$EXEMPT_STATUS_RE" awk '$0 !~ ENVIRON["EXEMPT_STATUS_RE"]' \
       | head -40 \
       | while IFS= read -r uf; do
           [ -n "$uf" ] || continue

@@ -26,8 +26,6 @@
 }
 ```
 
-- Registering `SubagentStop` in Claude Code → you MAY register the same command on `SubagentStop`.
-
 ## Antigravity (`.agents/hooks.json`)
 
 - Running in Antigravity → you MUST copy `checkpoint.sh` from this skill's directory to `.agents/hooks/checkpoint.sh`, merge the `"continuous-work-mode"` entry below into `.agents/hooks.json` without modifying other keys, and MUST NOT end the round to ask the user to run `/goal`:

@@ -26,8 +26,6 @@
 }
 ```
 
-- 在 Claude Code 中注册 `SubagentStop` 时 → 你 MAY 在 `SubagentStop` 上注册同一命令。
-
 ## Antigravity（`.agents/hooks.json`）
 
 - 运行在 Antigravity 中时 → 你 MUST 将本技能目录下的 `checkpoint.sh` 复制到 `.agents/hooks/checkpoint.sh`，在不修改别的键的前提下将下方 `"continuous-work-mode"` 条目合并进 `.agents/hooks.json`，且 MUST NOT 为要求用户执行 `/goal` 而结束轮次：
