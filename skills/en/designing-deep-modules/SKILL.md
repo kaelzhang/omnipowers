@@ -28,7 +28,7 @@ description: Use when designing or reshaping modules, interfaces, layers, or wra
 - Designing and testing a module → behavior MUST be testable through its interface alone by asserting observable outcomes; when testing requires reaching into internals, you MUST reshape the module rather than exposing internal state.
 - Structuring a deep implementation → you MAY use private internal seams.
 - Private internal seams make tests convenient → you MUST NOT promote them into the public interface on that basis.
-- Designing module inputs and outputs → you SHOULD accept dependencies rather than constructing them internally, and SHOULD return results rather than mutating shared state.
+- Designing module inputs and outputs → you SHOULD accept dependencies rather than constructing them internally, and SHOULD return results rather than mutating shared state, unless the dependency is a private in-process detail or in-place mutation is the module's explicit contract.
 - Restructuring existing shallow wrappers into a deep module, classifying its dependencies, or migrating its old tests → read `@deepening.md` and apply it.
 
 ## Red Flags — STOP

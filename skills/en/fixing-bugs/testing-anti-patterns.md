@@ -14,4 +14,4 @@
 
 - Collaborators owned inside the same codebase (internal functions, structs, classes, modules) → you MUST NOT mock them.
 - External or non-deterministic boundaries outside the unit (network services, third-party APIs, wall clocks, randomness, OS/filesystem faults, external queues) → you MAY mock, stub, or fake them at the boundary seam.
-- Mock setup grows larger than the test assertions themselves → you SHOULD replace the mock-heavy unit test with an integration test over real components.
+- Mock setup grows larger than the test assertions themselves → you SHOULD replace the mock-heavy unit test with an integration test over real components, unless the real components are external or non-deterministic boundaries that cannot run locally.

@@ -30,7 +30,8 @@ done
 
 # 2. Load-bearing rules in en SKILL.md (case-sensitive)
 assert_cs     "$md" "REPRODUCE IT RED — NAME THE ROOT CAUSE — ONLY THEN CHANGE PRODUCTION CODE" "en: Iron Law present"
-assert_cs     "$md" "Until a test reproduces the bug and you have watched it fail for the bug's reason → you MUST NOT modify production code" "en: requires reproduce-test-first"
+assert_cs     "$md" "^- Until a test reproduces the bug and you have watched it fail for the bug's reason → you MUST NOT modify production code" "en: requires reproduce-test-first without overhauling-codebase Phase 4 exemption"
+assert_not_cs "$md" "Outside Phase 4 confirmed-cause batch edits under \`overhauling-codebase\`" "en: no overhauling-codebase Phase 4 exemption in Iron Law"
 assert_cs     "$md" "host project's own test runner" "en: portable host test runner"
 assert_cs     "$md" "nearest outer caller or integration boundary" "en: folds seam fallback to outer caller/integration boundary"
 assert_cs     "$md" "trace backward along the call chain" "en: folds backward call-chain tracing"
@@ -53,7 +54,8 @@ assert_cs     "$tap_en"  "complete real data shape" "en: testing-anti-patterns r
 
 # 4. Load-bearing rules in zh-CN (case-sensitive)
 assert_cs     "$zh" "复现到红 — 说清根因 — 再修改生产代码" "zh-CN: Iron Law present"
-assert_cs     "$zh" "你尚未亲眼看到测试因 bug 失败 → 你 MUST NOT 修改生产代码" "zh-CN: requires reproduce-test-first"
+assert_cs     "$zh" "^- 测试尚未复现 bug，或你尚未亲眼看到测试因 bug 失败 → 你 MUST NOT 修改生产代码" "zh-CN: requires reproduce-test-first without overhauling-codebase Phase 4 exemption"
+assert_not_cs "$zh" "在 \`overhauling-codebase\` 阶段 4 已确认根因的成批编辑以外" "zh-CN: no overhauling-codebase Phase 4 exemption in Iron Law"
 assert_cs     "$zh" "宿主项目自己的测试运行器" "zh-CN: portable host test runner"
 assert_cs     "$zh" "外部调用方或集成边界编写复现测试" "zh-CN: folds outer caller/integration boundary rule"
 assert_cs     "$zh" "沿调用链反向追踪" "zh-CN: folds backward call-chain tracing"
