@@ -7,7 +7,7 @@ Before dispatching concurrent work across idle ownership scopes → you MUST con
 1. No two tasks edit the same file, resource, database row, or configuration.
 2. No task depends on another in-flight task's output, side effect, or completion.
 3. Each task is understandable from its own narrow scope alone.
-4. Concurrent tasks cannot collide on locks, ports, build directories, or generated files.
+4. Concurrent tasks cannot contend for ports, overwrite each other's generated files, or corrupt a shared build directory (only queueing on a build lock or git index lock is not a collision).
 5. Every task lies within your write authority (routing externally owned directories to their owner via the host's mechanism).
 
 - Any precondition above fails, or a task shares a writable file with an already-running agent → you MUST NOT dispatch the colliding tasks concurrently, and MUST sequence or investigate them together first.

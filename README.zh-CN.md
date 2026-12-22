@@ -10,29 +10,29 @@
 | --- | --- |
 | [using-omnipowers](skills/zh-CN/using-omnipowers/SKILL.md) | 开始任何任务或对话时——了解 omnipowers 技能的运作方式；回复前检查并调用适用的技能 |
 | [fixing-bugs](skills/zh-CN/fixing-bugs/SKILL.md) | 遇到任何 bug、崩溃、测试失败、回归或意外行为时——修改生产代码前，你 MUST 先复现为红，并指出根因 |
-| [honoring-user-requirements](skills/zh-CN/honoring-user-requirements/SKILL.md) | 长期项目规则或多约束任务要求——逐字保留用户原话（单轮直接任务免建工作台账），在声明完成前统一用证据核验 |
+| [honoring-user-requirements](skills/zh-CN/honoring-user-requirements/SKILL.md) | 长期项目规则、裁定或多约束任务要求——行动前逐字记录用户原话（仅不含任何规则的单轮指令免建工作台账），在声明完成前用证据核验 |
 | [verification-before-completion](skills/zh-CN/verification-before-completion/SKILL.md) | 准备声明工作已完成、问题已修复或检查已通过时——在当前代码树运行证明命令、保留真实退出码，并仅读取精简摘要而非整篇全绿日志 |
 | [code-auditing](skills/zh-CN/code-auditing/SKILL.md) | 完整里程碑即将合并/PR/发布或用户明确要求审计时——在 `merge-base..HEAD` 上执行一次只读独立评审，只报告带 `file:line` 证据的可行动发现项 |
 | [brainstorming](skills/zh-CN/brainstorming/SKILL.md) | 开始构建前——用一行写明目标和交付标准，并与用户确定目标、有多个可行选项的技术方案、阻塞项、严重风险或分歧。先后顺序、时间和执行方式由 agent 按最佳实践、以最高效率决定 |
 | [writing-plans](skills/zh-CN/writing-plans/SKILL.md) | 跨模块规格拆解或执行书面 `plan.md` 时——零占位符锁定精确路径、模块契约与验收项；独立模块并行执行，在里程碑收尾集中验证 |
-| [keeping-work-in-flight](skills/zh-CN/keeping-work-in-flight/SKILL.md) | 每次 agent 返回和每轮结束时——统计运行中的工作，阅读前为每个空闲范围派发一次受追踪的调用，不留下完成后无法唤醒你的工作 |
-| [continuous-work-mode](skills/zh-CN/continuous-work-mode/SKILL.md) | 用户明确开启连续工作模式时——安装轮次结束前命令闸门检查队列与未完验收项，验收项清零后执行未引用符号扫描，不再为询问是否继续而结束轮次 |
-| [managed-mode](skills/zh-CN/managed-mode/SKILL.md) | 用户明确开启限时托管模式时——联动开启 `continuous-work-mode`，通过一手来源调研自主作出每项裁定而不提问，推迟不可逆外部动作，并在退出时以单张汇总表一次性回放全部裁定记录 |
-| [using-git-worktrees](skills/zh-CN/using-git-worktrees/SKILL.md) | 多 agent 并行写入、深度重构、检出目录有他人未提交改动或显式请求隔离时——先检测现有隔离，不建嵌套 worktree，跳过多余全量冷编译 |
+| [keeping-work-in-flight](skills/zh-CN/keeping-work-in-flight/SKILL.md) | 启动长时间运行的命令、后台作业或 subagent，以及任务返回和每轮结束时——统计运行中的工作，为每个空闲范围派发一次受追踪的调用，定期检查有无卡死，不留下完成后无法唤醒你的工作 |
+| [continuous-work-mode](skills/zh-CN/continuous-work-mode/SKILL.md) | 用户明确开启连续工作模式时——安装轮次结束前命令闸门检查队列与未完验收项，不再为询问是否继续而结束轮次 |
+| [managed-mode](skills/zh-CN/managed-mode/SKILL.md) | 用户明确开启限时托管模式时——联动开启 `continuous-work-mode`，通过一手来源调研自主作出每项裁定而不提问，推迟不可逆外部动作，结束后转入 `continuous-work-mode` 并逐条回放裁定记录 |
+| [using-git-worktrees](skills/zh-CN/using-git-worktrees/SKILL.md) | 两项工作在同一检出目录冲突、检出目录有他人未提交改动或显式请求隔离时——先检测现有隔离，不建嵌套 worktree，跳过多余全量冷编译 |
 | [finishing-a-development-branch](skills/zh-CN/finishing-a-development-branch/SKILL.md) | 分支或 worktree 已完成验证准备落地时——不问用户地合入目标分支（快进合并免跑第二遍全量测试），并清理已合并的 worktree |
 | [writing-skills](skills/zh-CN/writing-skills/SKILL.md) | 创建或编辑技能时——你 MUST 先写测试，在没有技能时观察 agent 失败，再开发技能；遵循 `AGENTS.md` |
-| [confirming-with-the-user](skills/zh-CN/confirming-with-the-user/SKILL.md) | 遇到由用户决定的事项时，如目标、技术方案、评审发现项、取舍——负责界定哪些事由用户决定、哪些问题绝不提问；用直白的选项说明影响并给出推荐，互不依赖的决策可同轮分组呈现 |
+| [confirming-with-the-user](skills/zh-CN/confirming-with-the-user/SKILL.md) | 遇到由用户决定的事项时，如目标、技术方案、评审发现项、取舍——负责界定哪些事由用户决定、哪些问题绝不提问；用直白的选项说明影响并给出推荐，每条消息只呈现一项 |
 | [domain-modeling](skills/zh-CN/domain-modeling/SKILL.md) | 建立项目术语时——根目录的 `CONTEXT.md` 术语表列出弃用的同义词，ADR 通过三项检验后建立；决定一经确定立即记录 |
 | [designing-deep-modules](skills/zh-CN/designing-deep-modules/SKILL.md) | 设计模块或接口时——以深度为目标：用删除测试去掉透传层，用双适配器规则去掉推测性的抽象 |
 | [prototyping](skills/zh-CN/prototyping/SKILL.md) | 设计问题只有运行代码才能回答时——制作由用户操作的临时产物；结论来自用户的观察，并写回规格 |
 | [researching](skills/zh-CN/researching/SKILL.md) | 调查权威事实或对比技术选项时——每项声明都追溯到对它负责的一手来源，单轮查询直接在回复内附行内引用，多来源或支撑决策的调查以带引用的发现文件交付 |
 | [resolving-merge-conflicts](skills/zh-CN/resolving-merge-conflicts/SKILL.md) | 正在合并或 rebase 且存在冲突时——逐个 hunk 追溯意图；不在冲突 hunk 中发明行为，不用 `--abort` 逃避 |
-| [writing-handoffs](skills/zh-CN/writing-handoffs/SKILL.md) | 用户要求交接会话时——压缩成一份引用证据、提供指针而非复制内容的文档，让没有上下文的 agent 能接手 |
-| [committing-work](skills/zh-CN/committing-work/SKILL.md) | 里程碑提交——按显式路径暂存并提交一项完整且经验证的变更、零工具署名，默认将提交保留在本地（除非用户要求或宿主声明推送） |
+| [writing-handoffs](skills/zh-CN/writing-handoffs/SKILL.md) | 用户要求交接会话时——先把工作合回目标分支，再压缩成一份引用证据、提供指针而非复制内容的文档，让没有上下文的 agent 能接手 |
+| [committing-work](skills/zh-CN/committing-work/SKILL.md) | 里程碑提交——按显式路径暂存并提交一项完整且经验证的变更、零工具署名，并在轮次结束前推送当前工作分支 |
 | [writing-documentation](skills/zh-CN/writing-documentation/SKILL.md) | 创建或重组长期维护的文档时——每组文档只有一个入口，按读者任务指向确切文件，并随变更同步更新 |
 | [optimizing-context](skills/zh-CN/optimizing-context/SKILL.md) | 用户明确要求精简上下文、精简知识库或优化输入大小时——盘点真实运行时加载，剔除工具已强制的冗余，无损保留裁定原文，植错验证字节预算与可达闸门，并证明适用规则仍能触发 |
 | [reviewing-architecture](skills/zh-CN/reviewing-architecture/SKILL.md) | 用户明确要求深度架构 review 或深度架构评审时——只读测绘全仓拓扑，对照六个正交可证伪维度（第一性原理、奥卡姆剃刀、KISS、反战术八股的 DDD、重复代码与散弹修改、行业最佳实践）逐项附 `file:line` 证据核查，输出可直接供 `overhauling-codebase` 消费的单一去重 `AR-<NN>` 架构报告 |
-| [overhauling-codebase](skills/zh-CN/overhauling-codebase/SKILL.md) | 用户明确要求深度架构重构或批量问题修复时——先核验现成书面评审报告并确定向前兼容策略，制定模块映射与发现项归属表及锁定契约（根因未确认的偶发故障推迟到阶段 5 复现），在冻结既有公共接口测试文件的前提下按模块窄上下文并行写完全部代码与回归测试（期间零编译零测试），最后集中一次编译与测试收敛 |
+| [overhauling-codebase](skills/zh-CN/overhauling-codebase/SKILL.md) | 用户明确要求深度架构重构或批量问题修复时——以书面评审报告与明确的向前兼容裁定为前置闸门，先串行搭建并验证隔离的契约骨架，再分模块并行编写并各自基于契约测试，最后在重构专用集成分支上以集成测试收敛后合入主干 |
 
 ## 安装
 

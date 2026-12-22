@@ -1,6 +1,6 @@
 ---
 name: writing-skills
-description: Use when creating, editing, hardening, or pruning a skill ("SKILL.md", "write a skill", "prune a skill") — you MUST verify new behavioral rules against an observed no-skill baseline failure first
+description: Use when creating, editing, hardening, or pruning a skill ("SKILL.md", "write a skill", "prune a skill", "cut down a skill") — you MUST verify new behavioral rules against an observed no-skill baseline failure first
 ---
 
 # Writing Skills
@@ -10,10 +10,11 @@ description: Use when creating, editing, hardening, or pruning a skill ("SKILL.m
 ## Standards & Scope
 
 - Creating or editing a skill in any repository → you MUST follow the active repository's skill-authoring standard, directory layout, and fitness policy (such as `AGENTS.md` and `FITNESS.md` when present in that repository).
-- A technique is reusable across tasks and non-obvious to the current model → you SHOULD package it as a skill.
+- Writing any rule in a skill → it MUST either state directly what to do or state the principle or criterion used to decide; any statement that does neither MUST be deleted.
+- Writing a `SHOULD` / `SHOULD NOT` rule → it MUST state both the default action and the principle for deviating from it.
+- Using `MAY` → it MUST only lift a stated prohibition or state an explicit selection principle; an ungrounded free choice MUST be deleted.
 - A rule is one-off, project-specific, or mechanically enforceable by a script, regex, linter, or hook → you MUST NOT create a skill; automate mechanical checks instead.
 - Authoring a guardrail skill that prevents agent shortcuts on ordinary tasks → the skill MUST be model-invoked.
-- Authoring a heavyweight orchestrator or a skill with outward side effects → its `description` SHOULD restrict activation to an explicit user request and forbid unprompted firing.
 
 ## The Iron Law
 
@@ -23,7 +24,6 @@ NO NEW SKILL OR BEHAVIORAL RULE WITHOUT AN OBSERVED BASELINE FAILURE FIRST
 
 - Authoring a new skill or adding a new behavioral constraint (except a pure reference skill) → you MUST observe a fresh-context agent fail without the rule first (`RED → GREEN → REFACTOR`), MUST complete verification of that skill before starting another new skill, and MUST NOT batch-author unverified new rules.
 - You drafted a new skill or behavioral rule before running the no-skill baseline → you MUST discard the draft and run the baseline first, and MUST NOT keep or adapt the unverified draft.
-- Pruning obsolete rules backed by fitness or benchmark evidence, resolving cross-skill contradictions, or syncing cross-skill references → you MAY apply the changes in cohesive batches verified by structural, locale-parity, style, and contract tests.
 
 Pure reference skill — a skill that only retrieves facts or API syntax and states no behavioral rule an agent has incentive to bypass.
 
@@ -52,8 +52,6 @@ Pure reference skill — a skill that only retrieves facts or API syntax and sta
 ### 3. REFACTOR & Pruning
 
 - Added pressure exposes a new rationalization → you MUST close that specific loophole explicitly and re-test until no new bypass appears.
-- An agent loads the skill and still fails → you SHOULD ask the failed agent directly how the wording permitted the wrong choice, and tighten the ambiguous structure before adding length.
-- Editing an existing skill → you SHOULD delete lines the current model already follows in a no-guidance control so obsolete model-era sediment does not accumulate.
 
 ## Pure Reference Skills
 

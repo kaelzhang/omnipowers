@@ -15,5 +15,5 @@
 ## Delegated CLI Runs & Process Termination
 
 - A delegated CLI run inherits the caller's stdin → you MUST close stdin explicitly (`</dev/null` or redirected input file), and any report it produces MUST be written to an explicit file path rather than stdout.
-- Terminating a process you started → you MUST target that single process and MUST verify afterward that only it exited; for a process you did not start → you MUST NOT terminate it before establishing what depends on it.
+- Terminating a process you started → you MUST target that single process and MUST verify afterward that only it exited.
 - Counting matching processes → you MUST exclude the search command itself, and MUST NOT act on a count that includes your own filter process.

@@ -18,7 +18,8 @@ Side orientation — in a `merge`, `"ours"` (`:2:`) is the current branch and `"
 ## 1. Survey & Per-Hunk Intent Archaeology
 
 - Before resolving any hunk → you MUST establish the operation in progress, its stated goal, and its side orientation.
-- A hunk is purely mechanical and self-evident from `:1:`, `:2:`, and `:3:` (lockfiles, non-overlapping import lists, version bumps) → you MAY resolve it directly from the three stages.
+- A hunk is purely mechanical and self-evident from `:1:`, `:2:`, and `:3:` (lockfiles, non-overlapping import lists, version bumps) → you MAY resolve it directly from the three stages instead of inspecting commit history.
+- Resolving a lockfile conflict → you MUST resolve the manifest file first and then regenerate the lockfile with the package manager.
 - Resolving any semantic hunk → you MUST inspect each side's introducing commit message and diff and state in one sentence per side what that side intended before writing the resolution:
 
 ```bash
@@ -44,4 +45,4 @@ git show <commit>
 
 - Stepping through an intermediate conflicted commit in a multi-commit `rebase` or `cherry-pick` → you MUST verify zero conflict markers (`git diff --check`) and pass fast scoped checks on the conflicted module per step, deferring the full project gate until all commits finish replaying.
 - Staging and concluding any merge, rebase, or cherry-pick step → you MUST follow `committing-work` (including its mid-operation commit rules for protecting unrelated working-tree entries).
-- Completing the entire `merge`, `rebase`, or `cherry-pick` → you MUST verify zero conflict markers (`git diff --check` and empty `git grep -n "^<<<<<<<"`), confirm no `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `rebase-merge`, or `rebase-apply` state remains, and pass the host project's full build/typecheck, test, and lint gate under `verification-before-completion`, fixing any integration breakage rather than dismissing it as pre-existing.
+- Completing the entire `merge`, `rebase`, or `cherry-pick` → you MUST verify zero conflict markers (`git diff --check` and empty `git grep -n "^<<<<<<<"`), confirm no `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `rebase-merge`, or `rebase-apply` state remains, and (outside the refactor-only integration branch and pre-handoff merges that `finishing-a-development-branch` exempts) pass the host project's full build/typecheck, test, and lint gate under `verification-before-completion`, fixing any integration breakage rather than dismissing it as pre-existing.

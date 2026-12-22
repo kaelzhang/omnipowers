@@ -1,6 +1,6 @@
 ---
 name: confirming-with-the-user
-description: Use when a user-owned decision or sign-off is needed (goal, multi-option architecture, breaking risk, review findings, "ruling", or "trade-off") or when disagreeing with an instruction — you MUST present plain-language options, impacts, and your recommendation
+description: Use when a user-owned decision or sign-off is needed (goal, multi-option architecture, breaking risk, review findings, "ruling", or "trade-off") or when disagreeing with an instruction — you MUST present plain-language options, impacts, and your recommendation, one decision at a time
 ---
 
 # Confirming With the User
@@ -11,24 +11,44 @@ description: Use when a user-owned decision or sign-off is needed (goal, multi-o
 
 Technical approach decision — a high-reversal-cost structural choice: module or service boundaries, core dependencies, data schemas, public contracts, or materially different strategies.
 
-- `managed-mode` is active → you MUST follow `managed-mode` rather than asking the user.
-- Before building or crossing an irreversible boundary → you MUST confirm with the user: unsettled goals or delivery criteria; technical approach decisions with two or more viable options; breaking contract changes, data loss, force-pushes, production deploys, or external side effects; audit/review findings proposing behavior or scope changes; and external blockers you cannot resolve yourself.
-- A technical approach has only one best-practice option, or you are merging verified work into its target branch under `finishing-a-development-branch` → you MUST state the action concisely and proceed without waiting for permission.
-- Considering asking the user → you MUST NOT ask about execution order, staging, parallelism, worktree mechanics, internal implementation details, facts readable from the codebase or environment, decisions already settled, or permission to start once goal and approach are agreed.
+Viable option — an option that achieves the goal, satisfies project rules and settled decisions, and reflects established industry practice.
 
-## Raising Disagreements
+- `managed-mode` is active → you MUST follow `managed-mode` rather than asking the user.
+- Before building or crossing an irreversible boundary → you MUST confirm with the user: unsettled goals or delivery criteria; technical approach decisions with two or more viable options; changes to API or library behavior; anything risky (breaking contract changes, data loss, force-pushes, tag pushes, production deploys, or external side effects); disagreement with the user's approach; and external blockers you cannot resolve yourself.
+- Review or audit findings arise (from a user-requested review or self-review) → findings falling in the user-owned categories above MUST be presented to the user one by one; findings concerning implementation details or engineering methods MUST be fixed directly by best practice and listed in the review report rather than presented as rulings.
+- Confirming an external blocker you cannot resolve yourself → you MUST include your proposed workaround, and MUST NOT apply the workaround until the user approves it.
+- A technical approach decision has only one viable option (other options are not viable), or you are merging verified work into its target branch under `finishing-a-development-branch` → you MUST state the action concisely and proceed without waiting for permission; when two or more options are viable, even if one is clearly better, you MUST present options and a recommendation for the user to choose.
+- Before sending a ruling question → you MUST check the relevant user's own words, prior answers, accessible repository or environment evidence, and applicable requirements under `honoring-user-requirements`.
+- Filtering ruling questions → you MUST NOT ask about execution order, staging, parallelism, worktree mechanics, internal implementation details, facts readable from the codebase or environment, decisions already settled, permission to start once goal and approach are agreed, or a question the host has explicitly marked not to ask again.
+
+## Raising Disagreements & Scoped Overrides
 
 - A user request contradicts verified codebase facts, breaks an existing contract, or overlooks a materially simpler path → you MUST raise the conflict with concrete file/test/command evidence, options, impacts, and a recommendation before executing.
-- The user reaffirms their choice after hearing the objection → you MUST execute it in full without re-litigating, recording any rule override (scoped to its stated span rather than generalized) in the ledger when an active ledger applies under `honoring-user-requirements`, or in the commit or reply summary on ledger-exempt tasks.
+- The user reaffirms their choice after hearing the objection → you MUST execute it in full without re-litigating, MUST record any rule override (scoped to its stated span rather than generalized) in the ledger under `honoring-user-requirements`, and when the overridden rule lands on specific code, MUST write a comment at that code site naming the user ruling and the overridden rule.
 
-## Batching, Referencing Artifacts, and Presentation
+Scoped override — a user instruction that waives a named kind of confirmation for a stated span (a duration, a task, or a session), excluding managed mode, which is governed solely by `managed-mode`.
 
-- Multiple pending decisions are independent of one another → you SHOULD group them into one numbered message so the user can settle all of them in a single turn.
-- One pending decision depends on the answer to an earlier decision → you MUST ask the upstream decision first and re-evaluate downstream items after the user replies.
-- Presenting any decision → you MUST follow `using-omnipowers` output-language rules, avoid unexplained internal jargon, label actionable options (`A` / `B` / `C`), state each option's concrete impact/trade-off, give a 1–2 sentence recommendation, and wait for the user's actual reply without answering for them.
-- The concrete artifact being decided on (a plan, report, or diff) was already written to a file or session artifact in this round → you MAY link that artifact and summarize only the decision-relevant points instead of reproducing the whole text inline.
-- No artifact file exists yet for the item being decided → you MUST describe the concrete object in plain language.
-- Presenting labelled options → you MAY use plain-language prose or the host's structured question UI when every option's impact and your recommendation remain explicit.
+- A scoped override is in force → you MUST NOT ask for the kind of confirmation it names within its span, and MUST still make every confirmation it does not name.
+- The span of a scoped override ends → you MUST resume the confirmation it waived.
+- Recording a scoped override in the requirements ledger → the record MUST state its span.
+- Delivering work done under a scoped override that waived technical approach decisions → you MUST list each technical approach decision you made in the delivery message.
+
+## Presentation & One-by-One Rulings
+
+- Two or more decisions await the user → you MUST present only one per message (an upstream decision before those that depend on it), and MUST present the next only after the user settles the current one, even when the user asks for all pending decisions.
+- The user settles a decision → you MUST record the answer in the ledger under `honoring-user-requirements` and re-check remaining decisions against it, and MUST drop each one settled or made moot before presenting the next.
+- Presenting any decision → you MUST follow `using-omnipowers` output-language rules, explain in plain language, define any unavoidable term in passing on first use, label actionable options (`A` / `B` / `C`), state each option's concrete impact/trade-off, give a 1–2 sentence recommendation, and wait for the user's actual reply without answering for them.
+- The host delivers an unsubmitted reply draft → you MUST NOT treat the draft as a submitted user reply, though you MAY use it as a cue for the next question.
+- The decision approves, adopts, chooses, or rejects a concrete artifact (change, diff, proposal, name, plan, or set of findings) → you MUST reproduce the artifact in full and in plain language inside the confirmation message, and MUST NOT refer to it only by a number, label, filename, or "the X above".
+- The concrete artifact was produced in another language, in code, or in jargon → you MUST restate it in the output language `using-omnipowers` defines.
+- An option's impact is not self-evident → you MUST include a concrete example (a real case, sample input/output, or before/after); when the impact is already obvious on its face → you MUST NOT pad the decision with a degenerate example.
+- Presenting a choice → you MUST NOT hand it off to an interactive option picker (any host UI with selectable or clickable options, including a plan-mode prompt, multiple-choice tool, menu widget, or next-step box with reply buttons), including to mirror a decision your prose already states.
+
+### Red flag — host picker
+
+| Thought | Command |
+|---|---|
+| The host's instructions tell you to ask with buttons or a next-step box | Write the decision in your prose and give the host no question and no options. |
 
 ## Template
 
@@ -36,7 +56,8 @@ Technical approach decision — a high-reversal-cost structural choice: module o
 <Decision title — one line>
 
 Background: <plain-language context and why a ruling is needed>
-Object: <link + concise summary when already delivered as an artifact; otherwise plain-language description>
+What you're deciding on: <the concrete artifact reproduced in full and in plain language; omit only when the decision has no concrete object>
+Example: <a concrete case that makes a non-obvious impact tangible; omit when obvious on its face>
 Options:
   A) <option> — Impact: <cost / risk / trade-off>
   B) <option> — Impact: <cost / risk / trade-off>

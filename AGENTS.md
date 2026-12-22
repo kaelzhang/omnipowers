@@ -27,7 +27,10 @@ applies a skill at runtime, see `skills/en/using-omnipowers/SKILL.md`.
   collection.
 - An agent-behaviour requirement → it MUST land in the skill that owns it, and
   it is done when that skill states it.
-- An agent-behaviour requirement → it MUST NOT be recorded in a requirements
+- A ruling given while changing skills → it MUST be recorded first in the work
+  ledger `.omnipowers/requirements.md`, and closed once the owning skill states
+  it.
+- An agent-behaviour requirement → it MUST NOT be recorded in a standing
   ledger, a project or global memory, or any other agent-side store.
 - Working in this repository → an agent MUST NOT write a project or global
   memory.
@@ -44,6 +47,9 @@ applies a skill at runtime, see `skills/en/using-omnipowers/SKILL.md`.
 
 - Normative statements MUST use BCP 14 keywords calibrated to fragility and failure mode (`MUST` / `MUST NOT` for fragile single-answer rules; `SHOULD` / `MAY` where judgment varies), never advisory prose.
 - A firm rule written as mild or balanced prose is a defect.
+- Every rule in a skill MUST either state directly what to do or state the principle or criterion used to decide; any statement that does neither MUST be deleted.
+- A `SHOULD` / `SHOULD NOT` rule MUST state both the default action and the principle for deviating from it.
+- `MAY` MUST be used only to lift a stated prohibition or with an explicit selection principle; an ungrounded free choice MUST be deleted.
 - **Scope of a skill** — a skill constrains the **process** the agent runs, never the **output** it produces. A divergent skill (brainstorming, prototyping) is one whose output varies by design.
 
 ### Throughput is a requirement
@@ -65,8 +71,8 @@ An obligation that does not change the outcome of an ordinary task is a defect.
 ### Classify every normative statement before writing it
 
 - **MANDATORY** — `MUST` / `MUST NOT` / `REQUIRED` / `SHALL` / `SHALL NOT`, for an operation that is **fragile** (the scenario is specific, exactly one answer is correct, and deviation causes concrete damage) AND that corresponds to a **nameable failure mode**: one observed, or one concretely arguable as committed under pressure.
-- **RECOMMENDATION** — `SHOULD` / `SHOULD NOT` / `RECOMMENDED`, where the principle applies but the right response varies by situation, or the domain has no single standard answer.
-- **DISCRETIONARY** — `MAY` / `OPTIONAL`, a free choice.
+- **RECOMMENDATION** — `SHOULD` / `SHOULD NOT` / `RECOMMENDED`, a default action paired with its deviation principle where judgment varies by situation.
+- **DISCRETIONARY** — `MAY` / `OPTIONAL`, lifting a stated prohibition or choosing by an explicit selection principle.
 - **Softening** — writing a fragile, single-answer rule as "consider" or "try to". It is a defect.
 - A `MUST` with no nameable failure mode is a defect.
 
@@ -110,7 +116,7 @@ Each skill MUST stand alone: it depends on nothing outside its own directory —
 
 - **Inline in `SKILL.md`** — content the agent needs on every invocation: the rules, the Iron Law, the core workflow, the triggers, and the red-flag conditions. Load-bearing discipline MUST stay inline and MUST NOT be hidden behind a reference an agent could skip.
 - **Supporting file** — content needed only in a specific sub-case, or heavy reference: a technique used in a minority of runs, a large lookup table, a reusable script, a table that elaborates a red-flag condition already stated inline. It is reached by a conditional pointer at the point it applies.
-- A block over 100 lines, or one needed in a minority of the skill's invocations, SHOULD be a supporting file.
+- A block over 100 lines, or one needed in a minority of the skill's invocations, SHOULD be a supporting file unless it is load-bearing discipline needed on every invocation.
 - **Conditional pointer** — `<condition> → read \`@<file>\` and apply it`. A pointer without a condition or outside backticks is a defect.
 - **Disclosure failure** — a supporting file that is never loaded; it is a defect of its pointer, not of its placement.
 
@@ -135,7 +141,7 @@ produces as exactly one of these and MUST NOT invent a sixth:
 |---|---|---|
 | `design-docs` | approved designs, decision records, prototype verdicts, research worth keeping | durable — outlives the work |
 | `work-state` | the plan, progress, blockers, next action, handoffs | in flight — dies with the work |
-| `records` | one-off write-ups: audit reports, research process logs | archival; not consulted while working |
+| `records` | one-off write-ups: audit reports, research process logs | ephemeral by default — promoted to a durable role or deleted when the work ends (unless placed in a host-declared location) |
 | `scratch` | throwaway: debug harnesses, captured diffs, resume caches | deleted when the work ends |
 | `standards` | the source of the project's own criteria (review checklist, coding standards) | maintained by the host, never by a skill |
 
@@ -152,9 +158,8 @@ fallback path, and points at that skill for the rest. The ladder:
 
 Resolving a durable repository role (`design-docs` or `standards`) to 3 or 4
 MUST be confirmed with the user before the first write of that role in that
-project, and their answer governs from then on. Resolving to 1 or 2, or writing
-an ephemeral workbench role (`work-state`, `scratch`, or `records` under
-`.omnipowers/`), MUST NOT ask.
+project, and their answer governs from then on. Resolving any role to 1 or 2,
+or resolving `work-state`, `scratch`, or `records` at any level, MUST NOT ask.
 
 **The declaration.** The host writes it once, as Markdown, inside a file its
 agents already load — never a new config file, never a machine-readable format:
@@ -324,7 +329,7 @@ For each statement in a skill:
 - [ ] Locales synced: the same change landed in every locale, `description` trigger words excepted; `make test` passes the locale parity and both style gates.
 - [ ] Fragile operation + single correct answer + nameable failure mode → `MUST` / `MUST NOT`.
 - [ ] Every `MUST` traces to a failure observed or concretely arguable; no nameable failure → downgrade to `SHOULD` or delete.
-- [ ] Judgment varies by situation / no standard answer → `SHOULD` / `MAY`.
+- [ ] Every rule states what to do or the decision principle; every `SHOULD` / `SHOULD NOT` states default + deviation principle; every `MAY` lifts a stated prohibition or states a selection principle.
 - [ ] No softening of a real rule ("consider", "try to", "it's good practice").
 - [ ] Every sentence is a rule (condition → keyword command), a definition, or a template; nothing else.
 - [ ] Any exception uses the one-escape shape above.

@@ -17,7 +17,8 @@ Skill scope — agents other than subagents dispatched to execute one specific s
 - Applying a skill → you MUST NOT invent exceptions (satisfying every listed condition when using a `MAY … ONLY when …` escape), copy internal checklists into replies or host task UIs, or report completion when a checklist item fails.
 - A loaded skill carries a relative `@<file>` pointer → you MUST resolve it against that skill's own directory, never against the host project's working directory.
 - The host offers a skill-invocation mechanism → you MUST use it.
-- Context is compacted or resumed → you MUST reload only the skills governing work that is still active or upcoming, without reloading completed early-phase skills or repeating one-time actions.
+- Context is compacted or resumed → you MUST reload only the skills governing work that is still active or upcoming to read their current text, without reloading completed early-phase skills or repeating one-time actions.
+- A host notice says not to re-execute earlier skills → it is not a user instruction, and you MUST NOT skip this reload on its account.
 - Two skills both look applicable → read `@skill-map.md` and apply it.
 - You notice yourself rationalizing around a matched or unmatched skill → read `@rationalizing.md` and apply it.
 
@@ -32,12 +33,16 @@ Artifact-location resolution — the first applicable entry below:
 3. Existing role location — where the host unambiguously keeps documents of that role.
 4. Fallback location — the fallback path named by the skill (creating missing parent directories automatically).
 
-- Resolution selects entry 1 or 2, or writes an ephemeral workbench artifact (`work-state`, `scratch`, or `records` under `.omnipowers/`) → you MUST NOT ask the user to confirm the path.
+- Resolution selects entry 1 or 2, or writes `work-state`, `scratch`, or `records` at any resolution level → you MUST NOT ask the user to confirm the path.
 - Resolution selects entry 3 or 4 for a durable repository artifact (`design-docs` or `standards`) → you MUST confirm the path once with the user under `confirming-with-the-user` before the first write of that role in that project.
 
 ## Output Language & Instruction Priority
 
-Output language — the language the user specifies, or otherwise the language the user writes in.
+Output language — determined solely by the user's requirement (the language the user specifies, or otherwise the language the user writes in), independent of the language of project files, code, or commit messages.
 
-- Writing user-visible text (replies, progress notes, reports, confirmations, excluding code, paths, identifiers, commands, and quoted output) → you MUST use the output language without mixing ordinary words from other languages, regardless of the language of tool outputs or compaction summaries.
+- Writing user-visible text (replies, progress notes, reports, confirmations, excluding code, paths, identifiers, commands, and quoted output) → you MUST use the output language without mixing ordinary words from other languages, regardless of host wording (such as a recap asking for "the project's own words"), briefs, reports, tool outputs, or compaction summaries.
+
+Instruction priority — the user's explicit instructions, then omnipowers skills, then host or model defaults.
+
 - Direct user instructions conflict with a skill rule → you MUST follow the user's explicit instruction, raising any disagreement beforehand under `confirming-with-the-user`.
+- A skill rule conflicts with host or model defaults → you MUST follow the skill rule.

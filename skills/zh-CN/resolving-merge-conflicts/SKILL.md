@@ -18,7 +18,8 @@ description: 在处理进行中的 git merge、rebase 或 cherry-pick 冲突（�
 ## 1. 摸清操作与逐个 Hunk 追溯意图
 
 - 动任何 hunk 前 → 你 MUST 先明确当前正在执行的操作、既定合并目标以及两边方向。
-- hunk 属于仅凭 `:1:`、`:2:`、`:3:` 即可看清意图的纯机械冲突（锁文件、不重叠的导入列表、单纯版本号递增）时 → 你 MAY 直接依据三方内容解决。
+- hunk 属于仅凭 `:1:`、`:2:`、`:3:` 即可看清意图的纯机械冲突（锁文件、不重叠的导入列表、单纯版本号递增）时 → 你 MAY 直接依据三方内容解决而不查阅提交历史。
+- 解决锁文件冲突时 → 你 MUST 先解决清单文件再用包管理器重新生成锁文件。
 - 解决任何语义冲突 hunk 时 → 你 MUST 在动手改写前查阅双方引入变更的提交说明与 diff，并各用一句话写明双方各自的意图：
 
 ```bash
@@ -44,4 +45,4 @@ git show <commit>
 
 - 在多提交 `rebase` 或 `cherry-pick` 中逐一处理中间冲突提交时 → 你 MUST 在每步校验零残留冲突标记（`git diff --check`）并通过冲突模块的快速专项检查，将全项目完整闸门留到全部提交重放完毕后运行。
 - 暂存并结束任何 merge、rebase 或 cherry-pick 步骤时 → 你 MUST 遵循 `committing-work`（含保护工作树无关改动的中间操作提交规则）。
-- 完成整个 `merge`、`rebase` 或 `cherry-pick` 时 → 你 MUST 校验零残留冲突标记（`git diff --check` 且 `git grep -n "^<<<<<<<"` 为空）、确认不存在 `MERGE_HEAD`、`CHERRY_PICK_HEAD`、`rebase-merge` 或 `rebase-apply` 残留状态，并按 `verification-before-completion` 通过宿主项目的完整构建/类型检查、测试与静态检查闸门，修复合流暴露的破坏而非归咎为既有问题。
+- 完成整个 `merge`、`rebase` 或 `cherry-pick` 时 → 你 MUST 校验零残留冲突标记（`git diff --check` 且 `git grep -n "^<<<<<<<"` 为空）、确认不存在 `MERGE_HEAD`、`CHERRY_PICK_HEAD`、`rebase-merge` 或 `rebase-apply` 残留状态，并（`finishing-a-development-branch` 免验证的重构集成分支合流与交接前合流除外）按 `verification-before-completion` 通过宿主项目的完整构建/类型检查、测试与静态检查闸门，修复合流暴露的破坏而非归咎为既有问题。
