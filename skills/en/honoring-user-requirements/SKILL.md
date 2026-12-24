@@ -23,6 +23,7 @@ Entrypoint requirement — a user rule already written in a loaded `AGENTS.md`, 
 
 - The request is a single-round, self-contained instruction containing no rule (no ruling, product direction, design approach, or standing rule), or a non-ruling requirement class explicitly excluded from ledgers by a loaded host entrypoint → you MUST NOT create or update a ledger entry for it; follow the host entrypoint or verify directly against the user's message before claiming completion.
 - Otherwise — including every ruling, every instruction containing a rule (product direction, design approach, or standing rule) regardless of round count, and any multi-round or multi-constraint work → you MUST record the requirement verbatim in the corresponding ledger before acting on it (without narrowing or widening it, and without duplicating rules already in host entrypoints or loaded skills), and MUST NOT defer entries to a round-end batch.
+- The user's reply uses an option label or context-dependent shorthand (not self-contained without the prompt it answers) → you MUST keep the user's exact words in quotes and record the answered question and chosen option or proposal text in the same entry.
 - Writing to a ledger → you MUST check for duplicates first (updating an existing synonymous entry instead of adding another) and MUST continue existing numbering without reusing numbers.
 - A ledger entry's source is a relay → you MUST NOT treat it as the user's own words to override or narrow what the user personally stated until the user confirms it.
 
@@ -31,7 +32,7 @@ Standing ledger format:
 ```markdown
 # Standing requirements
 
-- S1 — "<the user's exact words>" (stated <date>)
+- S1 — "<the user's exact words>" (stated <date>; context if shorthand: <answered question> → <chosen option or proposal>)
   - appeal: <proposal> → <user answer and date>
 ```
 
@@ -40,7 +41,7 @@ Work ledger format:
 ```markdown
 # Requirements
 
-- [ ] R1 — "<the user's exact words>" (stated <date>; source: this-session user message | relay: <session or file> | search: <past session date>; verify by: <check>)
+- [ ] R1 — "<the user's exact words>" (stated <date>; source: this-session user message | relay: <session or file> | search: <past session date>; context if shorthand: <answered question> → <chosen option or proposal>; verify by: <check>)
   - evidence: <file:line, command output, or commit>
 ```
 
