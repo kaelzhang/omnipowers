@@ -78,8 +78,7 @@ Writing a plan file → it MUST use this structure:
 ## Executing a Written Plan
 
 - Starting execution of a plan not written in the current session → you MUST read it once for contradictions or broken codebase assumptions, and confirm any substantive conflict under `confirming-with-the-user` before editing code.
-- Independent tasks (`Blocked by: none`) satisfy the fan-out preconditions of `keeping-work-in-flight` and the host provides subagents → you MUST dispatch them in parallel under `keeping-work-in-flight`.
-- Tasks are coupled, fail any fan-out precondition of `keeping-work-in-flight`, or have no subagents available → you MUST implement them in continuous batches in the current session without stopping for unrequested progress check-ins.
+- Advancing tasks in the plan → you MUST run the Dispatch Block of `keeping-work-in-flight` (extracting minimal shared prerequisites, fanning out or delegating unlocked scopes via subagents, and executing any current-session work in continuous batches without stopping for unrequested progress check-ins).
 - Implementing tasks within the agreed contracts → you MAY coalesce adjacent mechanical edits before running verification.
 - Executing tasks → you MUST use scoped module checks during iteration and defer full-suite regression, code review, and commits to coherent milestone completion.
 - A check fails during execution → you MUST diagnose and fix the defect under `fixing-bugs`, escalating under `confirming-with-the-user` only when a broken plan contract or external blocker prevents progress.

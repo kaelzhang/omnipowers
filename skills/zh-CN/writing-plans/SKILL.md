@@ -78,8 +78,7 @@ description: 在用户要求制定实现计划（“写计划”、“规划一�
 ## 执行书面计划
 
 - 开始执行非本次会话编写的计划时 → 你 MUST 先通读一次检查自相矛盾或失效的代码库假设，并在编辑代码前按 `confirming-with-the-user` 确认任何实质性冲突。
-- 独立任务（`Blocked by: none`）满足 `keeping-work-in-flight` 的拆分派发前置条件且宿主提供 subagent 时 → 你 MUST 按 `keeping-work-in-flight` 并行派发它们。
-- 任务相互耦合、不满足 `keeping-work-in-flight` 的任一拆分派发前置条件，或没有可用 subagent 时 → 你 MUST 在当前会话内连续成批实现，中途不为未经请求的进度汇报停顿。
+- 推进计划中的各任务时 → 你 MUST 运行 `keeping-work-in-flight` 的派发块（剥离最小共享前置内容、通过 subagent 扇出或委派已解锁范围，并在当前会话连续成批推进亲自执行的工作而不为未经请求的进度汇报停顿）。
 - 在既定契约范围内实现任务时 → 你 MAY 先合并完成相邻的机械修改，再运行验证。
 - 执行各任务期间 → 你 MUST 在迭代时只运行模块专项检查，将全量回归测试、代码评审和提交推迟到完整里程碑收尾时集中执行。
 - 执行期间检查失败时 → 你 MUST 按 `fixing-bugs` 诊断并修复缺陷，仅在计划契约本身有误或外部阻塞项阻碍推进时才按 `confirming-with-the-user` 上报用户。

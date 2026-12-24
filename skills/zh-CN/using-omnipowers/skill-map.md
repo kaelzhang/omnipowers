@@ -11,7 +11,7 @@ brainstorming → writing-plans → keeping-work-in-flight → finishing-a-devel
 ```
 
 - **brainstorming** — 构建前围绕目标、交付标准和技术方案的闸门，以及按最佳实践、高效地安排怎么做和先后顺序；调用 `overhauling-codebase` 时由 `overhauling-codebase` 接管前置闸门与规划。
-- **writing-plans** — 将跨模块目标转为契约级实现计划，并执行书面计划（独立模块按 `keeping-work-in-flight` 并行，耦合步骤在会话内批量连续实现）。
+- **writing-plans** — 将跨模块目标转为契约级实现计划，并执行书面计划（按 `keeping-work-in-flight` 派发任务，会话内步骤连续成批推进而不中途停顿汇报）。
 - **finishing-a-development-branch** — 工作完成并验证后的集成和清理：不问用户地合入目标分支（快进合并直接复用同树有效证据），或在宿主 PR 流程下开 PR，然后移除每个已合并的 worktree；合并冲突归 `resolving-merge-conflicts`。
 - **using-git-worktrees** — 两项工作在同一检出目录冲突、检出目录含无关改动或显式请求隔离时确保隔离工作区就绪，跳过多余全量冷编译；不包含集成（`finishing-a-development-branch`）。
 
@@ -32,7 +32,7 @@ brainstorming → writing-plans → keeping-work-in-flight → finishing-a-devel
 - **confirming-with-the-user** — 用通俗语言逐条向用户呈现归属用户的决策，每条消息仅一项并完整呈现待决策产物、选项、影响与建议（禁用交互式选择组件）；负责跨技能界定哪些事由用户决定、哪些问题绝不提问。
 - **verification-before-completion** — 每次完成声明前的当前代码树证据与退出码核查，复用同树有效证据并仅读取精简摘要而非整篇全绿日志。
 - **honoring-user-requirements** — 长期台账、工作台账及宿主入口要求：会话启动先读、压缩恢复或用户纠正时重读，每项裁定、含规则指令或多轮多约束要求均在行动前逐字记账，在任务返回和完成声明前用证据核验；申诉由 `confirming-with-the-user` 约束。
-- **keeping-work-in-flight** — 在每次 agent 返回和轮次结束前统计运行中的工作，为每个空闲的职责范围派发一次受追踪的调用，并定期检查在跑任务有无卡死；负责并行派发的独立性闸门和跨轮次延续。
+- **keeping-work-in-flight** — 在启动多项工作、每次 agent 返回和轮次结束前统计运行中的工作，为空闲职责范围派发受追踪调用并通过 subagent 委派已解锁范围，同时定期检查在跑任务有无卡死；负责并行派发的独立性闸门和跨轮次延续。
 - **continuous-work-mode** — 用户明确激活的结束前命令闸门，在轮次结束前检查队列，全部检查无发现才算交付；将 `keeping-work-in-flight` 机制化。
 - **managed-mode** — 用户明确启用的限时模式：每项裁定都靠调研自行作出而不询问，暂记在临时 `work-state` 中，退出后自动进入 `continuous-work-mode` 并在轮末逐条回放；进入时启用 `continuous-work-mode`。
 - **committing-work** — 在里程碑完成或用户请求时组织完整且经验证的提交，采用显式路径与零工具署名，并在轮次结束前推送当前工作分支；不包含集成（`finishing-a-development-branch`）和代码判断（`code-auditing`）。

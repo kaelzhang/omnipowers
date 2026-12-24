@@ -1,6 +1,6 @@
 ---
 name: keeping-work-in-flight
-description: Use when starting a long-running command, background job, or subagent, handling task returns, or running parallel work ("work in parallel") — you MUST use host-tracked dispatches whose completion wakes you, and MUST count running work and dispatch every unblocked idle scope
+description: Use when starting multi-scope work, a long-running command, background job, or subagent, handling task returns, or running parallel work ("work in parallel") — you MUST use host-tracked dispatches whose completion wakes you, and MUST count running work and dispatch every unblocked idle scope
 ---
 
 # Keeping Work In Flight
@@ -15,12 +15,15 @@ COUNT RUNNING WORK AND DISPATCH EVERY UNBLOCKED SCOPE — ONLY A TRACKED CALL WA
 
 ## The Dispatch Block
 
-An agent, subagent, or background task returns, or a round is about to end → you MUST:
+Starting multi-item work (including right after arming `continuous-work-mode` or rewriting its goal), when an agent, subagent, or background task returns, or before a round ends → you MUST:
 
 1. Count what is still running.
 2. List every idle ownership scope with unblocked queued work (or, when the queue is empty and further work remains, check whether the next work splits into independent concurrent scopes).
-3. Dispatch one host-tracked call per unblocked idle scope.
+3. Advance every unblocked idle scope under the dispatch rules below (using one host-tracked call per dispatched scope).
 
+- Multiple pending items are coupled only by a small shared prerequisite (shared types, interfaces, or configuration) → you MUST complete that minimal shared prerequisite first to unlock independent scopes, then re-run the Dispatch Block and fan out the unlocked scopes rather than executing the items serially.
+- Two or more non-colliding scopes are unlocked and the host provides subagents → you MUST dispatch them concurrently as separate tracked subagents rather than executing them serially in the current session.
+- Only one scope is unlocked and the host provides subagents → you SHOULD delegate multi-file investigation, cross-file edits, or iterative test-fix loops to an isolated subagent, executing directly in the current session only when no other scope can advance in parallel and the change is a localized edit whose delegation handoff cost exceeds direct execution.
 - Checking whether work splits into concurrent pieces or dispatching idle scopes → read `@fanning-out.md` and apply it.
 
 ## Tracked Dispatches — One Call Per Scope
@@ -55,6 +58,7 @@ Progress — any change since the last check in a task's log or output file, in 
 | --- | --- |
 | "A shell loop backgrounding six jobs is quicker than six calls." | Issue six separate host-tracked calls. |
 | "I'll background this build or schedule a timer to check whether it finished." | Launch it in the host-tracked form whose completion wakes you; use timed wake-ups only for the 15-minute stall check. |
-| "These two tasks barely overlap." | Do not parallelize overlapping file or package scopes. |
+| "These two tasks barely overlap." | Extract any minimal shared prerequisite first; never run overlapping writable paths or shared build state in parallel. |
+| "Doing the items one by one in this session is faster than writing subagent briefs." | Land any minimal shared prerequisite first, then dispatch unlocked scopes in parallel via subagents. |
 | "I'll note the next step in my chat reply." | Use the host's `continuation` mechanism, or record it in `work-state`. |
 | "The periodic heartbeat will catch it if I stall." | Run the Dispatch Block on every return and before ending a round. |
