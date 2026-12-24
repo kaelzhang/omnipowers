@@ -4,7 +4,7 @@
 
 - Producing the architecture review report → you MUST include all four sections below in order, recording each defect once in Section 3 rather than repeating defect lists across sections.
 - Recording a `Copy & Paste` or shotgun-duplication finding in Section 3 → you MUST cite every cloned or lockstep-edited `file:line-line` location in that cluster, never a single sample file.
-- Writing Section 4 → you MUST map every `AR-<NN>` finding from Section 3 to a target module and disposition (`merge`, `split`, `rewrite`, `delete`, or `in-place fix`) directly consumable by `overhauling-codebase`.
+- Writing Section 4 → you MUST map every `AR-<NN>` finding from Section 3 to a target module with its exclusive physical path boundary, disposition (`merge`, `split`, `rewrite`, `delete`, or `in-place fix`), and separated per-module versus integration test layout directly consumable by `overhauling-codebase`.
 
 ## Report Template
 
@@ -18,10 +18,10 @@
 ## 1. Baseline & Topology Diagnosis
 
 - **Domain & Physical Constraints**: `<actual traffic/data scale, core domain invariants, latency/consistency requirements>`
-- **Current Dependency Topology**: `<entrypoints, module/service dependency graph, cyclic dependencies, high-coupling hubs, middleware hops>`
+- **Current Dependency, Physical & Test Topology**: `<entrypoints, physical module directory boundaries vs. tangled shared files, module/service dependency graph, cyclic dependencies, high-coupling hubs, middleware hops, per-module tests vs. integration tests>`
 - **Executive Assessment**: `<2-4 sentences contrasting accidental complexity against essential domain complexity>`
 
-## 2. Six-Lens Verdict Matrix
+## 2. Seven-Lens Verdict Matrix
 
 | Lens | Verdict (`Pass` / `Concern` / `Fail`) | Core Evidence & Rationale (`AR-<NN>` or clean `file:line`) |
 | --- | --- | --- |
@@ -31,6 +31,7 @@
 | 4. Domain-Driven Design (`DDD`) | `<verdict>` | `<concise rationale + refs>` |
 | 5. Copy-Paste & Shotgun Duplication (`Copy & Paste`) | `<verdict>` | `<concise rationale + refs>` |
 | 6. Industry Best Practices | `<verdict>` | `<concise rationale + refs>` |
+| 7. Module Cohesion, Physical Isolation & Test Layering | `<verdict>` | `<concise rationale + refs>` |
 
 ## 3. Unified Architecture Findings Ledger
 
@@ -43,12 +44,13 @@
 
 ## 4. Target Architecture Convergence Blueprint (Handoff to `overhauling-codebase`)
 
-- **Target Module & Dependency DAG**: `<target deep-module / bounded-context layout and one-way dependency graph>`
+- **Target Physical Module Boundaries & Dependency DAG**: `<exclusive physical directory/package per module, contract vs. implementation boundaries, and one-way dependency graph>`
+- **Target Test Layering Layout**: `<physically isolated per-module contract test paths & runners vs. separated cross-module integration test paths & runners>`
 
 ### Module Disposition Summary
-| Target Module | Legacy Modules / Paths Claimed | Disposition (`merge` / `split` / `rewrite` / `delete` / `in-place fix`) | Claimed Findings (`AR-<NN>`) | One-Line Deep Responsibility |
+| Target Module & Exclusive Physical Path | Legacy Modules / Paths Claimed | Disposition (`merge` / `split` / `rewrite` / `delete` / `in-place fix`) | Claimed Findings (`AR-<NN>`) | Isolated Module Test Path & One-Line Deep Responsibility |
 | --- | --- | --- | --- | --- |
-| `<target-module>` | `<legacy-paths>` | `<disposition>` | `<AR-01, ...>` | `<what complexity it hides behind what narrow contract>` |
+| `<target-module-path>` | `<legacy-paths>` | `<disposition>` | `<AR-01, ...>` | `<module-test-path — what complexity it hides behind what narrow contract>` |
 
 ### Eliminated Accidental Complexity
 - `<deleted services / queues / caches / wrapper layers / mirror DTOs / clone clusters>`

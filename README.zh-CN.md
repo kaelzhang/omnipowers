@@ -31,7 +31,7 @@
 | [committing-work](skills/zh-CN/committing-work/SKILL.md) | 里程碑提交——按显式路径暂存并提交一项完整且经验证的变更、零工具署名，并在轮次结束前推送当前工作分支 |
 | [writing-documentation](skills/zh-CN/writing-documentation/SKILL.md) | 创建或重组长期维护的文档时——每组文档只有一个入口，按读者任务指向确切文件，并随变更同步更新 |
 | [optimizing-context](skills/zh-CN/optimizing-context/SKILL.md) | 用户明确要求精简上下文、精简知识库或优化输入大小时——盘点真实运行时加载，剔除工具已强制的冗余，无损保留裁定原文，植错验证字节预算与可达闸门，并证明适用规则仍能触发 |
-| [reviewing-architecture](skills/zh-CN/reviewing-architecture/SKILL.md) | 用户明确要求深度架构 review 或深度架构评审时——只读测绘全仓拓扑，对照六个正交可证伪维度（第一性原理、奥卡姆剃刀、KISS、反战术八股的 DDD、重复代码与散弹修改、行业最佳实践）逐项附 `file:line` 证据核查，输出可直接供 `overhauling-codebase` 消费的单一去重 `AR-<NN>` 架构报告 |
+| [reviewing-architecture](skills/zh-CN/reviewing-architecture/SKILL.md) | 用户明确要求深度架构 review 或深度架构评审时——只读测绘全仓拓扑，对照七个正交可证伪维度（第一性原理、奥卡姆剃刀、KISS、反战术八股的 DDD、重复代码与散弹修改、行业最佳实践，以及模块内聚、物理隔离与测试分层）逐项附 `file:line` 证据核查，输出可直接供 `overhauling-codebase` 消费的单一去重 `AR-<NN>` 架构报告 |
 | [overhauling-codebase](skills/zh-CN/overhauling-codebase/SKILL.md) | 用户明确要求深度架构重构或批量问题修复时——以书面评审报告与明确的向前兼容裁定为前置闸门，先串行搭建并验证隔离的契约骨架，再分模块并行编写并各自基于契约测试，最后在重构专用集成分支上以集成测试收敛后合入主干 |
 
 ## 安装
