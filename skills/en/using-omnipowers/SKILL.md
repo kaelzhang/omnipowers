@@ -13,7 +13,8 @@ Skill scope — agents other than subagents dispatched to execute one specific s
 
 - Before responding or acting → you MUST check whether an installed skill's trigger matches the work you are about to do, and follow every `MUST` and `MUST NOT` rule of each matching skill.
 - At conversation start or after context compaction, the host project already holds a standing-requirements document or active `work-state` ledger (resolved under `Where Artifacts Go` below) → you MUST read it before acting, as governed by `honoring-user-requirements`.
-- A skill's trigger names a different situation, or the skill is already loaded in context → you MUST NOT invoke it.
+- About to ask the user a question, close a reply with a passive go-ahead offer ("let me know if you'd like me to start"), or pause after an assessment or plan while the user's requested capability remains unbuilt → you MUST follow `confirming-with-the-user` (or `managed-mode` when `.omnipowers/managed-mode` exists), loading it first when not already in context.
+- Neither a skill's trigger nor an active skill routing to it matches, or the skill is already loaded in context → you MUST NOT invoke it.
 - Applying a skill → you MUST NOT invent exceptions (satisfying every listed condition when using a `MAY … ONLY when …` escape), copy internal checklists into replies or host task UIs, or report completion when a checklist item fails.
 - A loaded skill carries a relative `@<file>` pointer → you MUST resolve it against that skill's own directory, never against the host project's working directory.
 - The host offers a skill-invocation mechanism → you MUST use it.

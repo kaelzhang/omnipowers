@@ -77,6 +77,7 @@ Writing a plan file → it MUST use this structure:
 
 ## Executing a Written Plan
 
+- Finishing a plan in the current session when the user did not restrict the turn to planning only → you MUST immediately advance every unblocked task whose user-owned decisions under `confirming-with-the-user` are settled (resolving any unsettled decision or blocker under `confirming-with-the-user`, or `managed-mode` when active) rather than ending the round for plan approval or appending a passive go-ahead offer.
 - Starting execution of a plan not written in the current session → you MUST read it once for contradictions or broken codebase assumptions, and confirm any substantive conflict under `confirming-with-the-user` before editing code.
 - Advancing tasks in the plan → you MUST run the Dispatch Block of `keeping-work-in-flight` (extracting minimal shared prerequisites, fanning out or delegating unlocked scopes via subagents, and executing any current-session work in continuous batches without stopping for unrequested progress check-ins).
 - Implementing tasks within the agreed contracts → you MAY coalesce adjacent mechanical edits before running verification.

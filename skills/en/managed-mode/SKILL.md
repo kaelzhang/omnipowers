@@ -1,6 +1,6 @@
 ---
 name: managed-mode
-description: Use only when the user explicitly starts or ends managed mode — "enter managed mode", "enter managed mode for 4 hours", "exit managed mode", "managed mode" — you MUST decide every ruling yourself through research instead of asking, record it, replay the record after the mode ends, and this skill MUST NOT fire without an explicit request
+description: Use only when the user explicitly starts or ends managed mode, or while .omnipowers/managed-mode is active — "enter managed mode", "enter managed mode for 4 hours", "exit managed mode", "managed mode" — you MUST decide every ruling through research and execute all in-goal phases directly without asking the user or stopping with a go-ahead offer, replay the record after exit, and this skill MUST NOT fire without an explicit request or active .omnipowers/managed-mode
 ---
 
 # Managed Mode
@@ -25,7 +25,7 @@ deadline=<start plus user-stated duration, else plus 10 hours>
 record=<resolved temporary path for the ruling record>
 ```
 
-- Entering the mode → you MUST write `.omnipowers/managed-mode` and MUST arm `continuous-work-mode` (passing the same `deadline=` into its sentinel) for the user's stated goal, or for the active task when none was stated.
+- Entering the mode → you MUST write `.omnipowers/managed-mode`, MUST load `continuous-work-mode` (when not already in context) and arm it (installing its stop-time gate per `continuous-work-mode` and passing the same `deadline=` into `.omnipowers/continuous-mode`) for the user's stated goal or active in-flight work, and MUST NOT end the round on the entry confirmation while unblocked work exists.
 - Entering the mode → you MUST immediately assess whether anything during the run may require user assistance (credentials, permissions, or user-only information) and ask the user to provide it upfront; the clock starts when the user enters the mode, and after sending the request you MUST start unblocked work immediately and record anything awaiting user input as a deferred action.
 - At every `continuous-work-mode` checkpoint → you MUST compare fresh `date -u` output against `deadline=` rather than relying on memory.
 
@@ -33,7 +33,8 @@ record=<resolved temporary path for the ruling record>
 
 Ruling — any decision `confirming-with-the-user` assigns to the user.
 
-- Managed mode is active → you MUST NOT ask the user for a ruling or end a round waiting for one; instead you MUST research established industry practice under `researching` (using deep-research tooling when available), weigh it against verified project state, and decide by ranking long-term architecture, design elegance, and best practice above development cost (development cost MUST NOT decide a ruling).
+- Managed mode is active → you MUST NOT ask the user for a ruling, append a conditional go-ahead offer waiting for the user's signal to start, or end a round waiting for either; instead you MUST research established industry practice under `researching` (using deep-research tooling when available), weigh it against verified project state, and decide by ranking long-term architecture, design elegance, and best practice above development cost (development cost MUST NOT decide a ruling).
+- Managed mode is active and the user states a new requirement or pairs an assessment or technical review with a capability or change they want supported (without explicitly restricting the turn to read-only output) → you MUST include delivering that capability in the active managed goal (updating `goal=` and adding its observable outcomes in `.omnipowers/continuous-mode`), and MUST immediately (or right after any requested assessment or plan) decide any needed rulings by research (recording each as `M<n>`) and execute the unblocked implementation phases directly.
 - Writing any document during managed mode (including the ruling record) → you MUST write it first to the temporary location (the host-declared `work-state` location resolved per `using-omnipowers`, fallback `.omnipowers/`) without asking, and MUST move it to its final location once the user confirms the corresponding ruling or delete it if rejected.
 - An action `confirming-with-the-user` classifies as hard to undo or externally visible → you MUST NOT execute it while managed mode is active, MUST record it as a deferred action, and MUST continue via a reversible path when one exists.
 - An external blocker (missing user-provided input, credentials, or environment access) cannot be resolved through research or local work → you MUST record it as a deferred action in the ruling record and continue any unblocked in-goal work.
@@ -71,3 +72,4 @@ Ruling record — a temporary `work-state` artifact resolved per `using-omnipowe
 | "The document path needs user confirmation first." | Write to the temporary `work-state` location (fallback `.omnipowers/`) and move it after user confirmation. |
 | "The sweep found another module outside the goal; I'll fix it here." | Leave out-of-goal sites untouched and record them as `proposed goal`. |
 | "The last step is deleting legacy tables or pushing a tag." | Defer irreversible or externally visible actions and record them. |
+| "The technical review and phased plan are done; I'll say 'if you want me to start Phase 1 + Phase 2 during this 24h managed window, let me know'." | Add the phases to `.omnipowers/continuous-mode`, record `M<n>` rulings, and start implementing immediately. |

@@ -33,7 +33,7 @@ brainstorming → writing-plans → keeping-work-in-flight → finishing-a-devel
 - **verification-before-completion** — 每次完成声明前的当前代码树证据与退出码核查，复用同树有效证据并仅读取精简摘要而非整篇全绿日志。
 - **honoring-user-requirements** — 长期台账、工作台账及宿主入口要求：会话启动先读、压缩恢复或用户纠正时重读，每项裁定、含规则指令或多轮多约束要求均在行动前逐字记账，在任务返回和完成声明前用证据核验；申诉由 `confirming-with-the-user` 约束。
 - **keeping-work-in-flight** — 在启动多项工作、每次 agent 返回和轮次结束前统计运行中的工作，为空闲职责范围派发受追踪调用并通过 subagent 委派已解锁范围，同时定期检查在跑任务有无卡死；负责并行派发的独立性闸门和跨轮次延续。
-- **continuous-work-mode** — 用户明确激活的结束前命令闸门，在轮次结束前检查队列，全部检查无发现才算交付；将 `keeping-work-in-flight` 机制化。
+- **continuous-work-mode** — 由用户明确请求或 `managed-mode` 联动激活的结束前命令闸门，在轮次结束前检查队列，全部检查无发现才算交付；将 `keeping-work-in-flight` 机制化。
 - **managed-mode** — 用户明确启用的限时模式：每项裁定都靠调研自行作出而不询问，暂记在临时 `work-state` 中，退出后自动进入 `continuous-work-mode` 并在轮末逐条回放；进入时启用 `continuous-work-mode`。
 - **committing-work** — 在里程碑完成或用户请求时组织完整且经验证的提交，采用显式路径与零工具署名，并在轮次结束前推送当前工作分支；不包含集成（`finishing-a-development-branch`）和代码判断（`code-auditing`）。
 - **code-auditing** — 里程碑合并/PR/发布前或用户明确请求时的独立代码评审，限定 `merge-base..HEAD` 范围并只报告可行动发现项，不做多轮清单冷启动生成。

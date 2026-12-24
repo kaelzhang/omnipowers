@@ -1,6 +1,6 @@
 ---
 name: continuous-work-mode
-description: 仅在用户明确开启或结束连续工作模式时使用——“进入连续工作模式”、“退出连续工作模式”、带任意动词的“连续工作模式”、“continuous work mode”、“keep going until everything is done, stop asking me”——你 MUST 安装轮次结束闸门，不再为询问是否继续而结束轮次，且本技能 MUST NOT 在没有明确请求时触发
+description: 仅在用户明确开启或结束连续工作模式，或 managed-mode 启用与交接它时使用——“进入连续工作模式”、“退出连续工作模式”、带任意动词的“连续工作模式”、“continuous work mode”、“keep going until everything is done, stop asking me”——你 MUST 安装轮次结束闸门，不再为询问是否继续或被动等开工指令而结束轮次，且本技能 MUST NOT 在没有明确请求或 managed-mode 联动时触发
 ---
 
 # 连续工作模式
@@ -48,9 +48,9 @@ repo=<另一个待监控仓库的路径>               # 可选，可重复
 
 合规的轮次结束 — 目标已交付、全部验收项均已勾选且全部检查点无发现（在同一轮停用模式）；出现 `confirming-with-the-user` 归属用户的决策；到达 `deadline=` 截止时间；或用户明确要求停止。
 
-- 模式已启用时 → 你 MUST NOT 因合规结束条件以外的原因、进度小结、阶段性任务完成，或为询问 `confirming-with-the-user` 排除提问的事项而结束轮次。
+- 模式已启用时 → 你 MUST NOT 因合规结束条件以外的原因、进度小结、阶段性任务完成、产出评估或方案后附被动等开工邀约，或 `confirming-with-the-user` 排除的提问与收尾而结束轮次。
 - 无法清除某项检查点发现项且闸门放行了本轮时 → 你 MUST 在报告中明确点明这项发现项，而非隐去不提。
-- 全部验收项均已勾选且全部检查点无发现、`deadline=` 到期、用户结束模式，或会话转向无关任务时 → 你 MUST 在同一轮停用模式（删除哨兵文件、`.omnipowers/continuous-mode.owner`、`.omnipowers/continuous-gate*.last`、hook 注册项及已安装的闸门脚本），未经用户批准 MUST NOT 将非目标检查点发现项提入验收清单，且 MUST NOT 询问是否保留模式。
+- 全部验收项均已勾选且全部检查点无发现、`deadline=` 到期（上文 `managed-mode` 结束交接并移除的托管 `deadline=` 除外）、用户结束模式，或会话转向无关任务时 → 你 MUST 在同一轮停用模式（删除哨兵文件、`.omnipowers/continuous-mode.owner`、`.omnipowers/continuous-gate*.last`、hook 注册项及已安装的闸门脚本），未经用户批准 MUST NOT 将非目标检查点发现项提入验收清单，且 MUST NOT 询问是否保留模式。
 
 ## 危险信号 — 停下
 

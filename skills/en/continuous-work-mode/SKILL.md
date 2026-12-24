@@ -1,6 +1,6 @@
 ---
 name: continuous-work-mode
-description: Use only when the user explicitly starts or ends continuous work mode — "enter continuous work mode", "exit continuous work mode", "continuous work mode", "keep going until everything is done, stop asking me" — you MUST install the stop-time gate, stop ending rounds to ask whether to continue, and this skill MUST NOT fire without an explicit request
+description: Use only when the user explicitly starts or ends continuous work mode, or when managed-mode arms or hands over to it — "enter continuous work mode", "exit continuous work mode", "continuous work mode", "keep going until everything is done, stop asking me" — you MUST install the stop-time gate, stop ending rounds to ask whether to continue or wait for a go-ahead, and this skill MUST NOT fire without an explicit request or managed-mode linkage
 ---
 
 # Continuous Work Mode
@@ -48,9 +48,9 @@ repo=<path to another repo to watch>         # optional, repeatable
 
 Permitted round end — delivery of the goal with all acceptance items checked and all checkpoint checks clear (disarming in that same round); a decision `confirming-with-the-user` assigns to the user; expiry of `deadline=`; or the user's explicit stop.
 
-- The mode is armed → you MUST NOT end a round outside the permitted round ends, on a progress summary or intermediate task completion, or to ask any question `confirming-with-the-user` forbids asking.
+- The mode is armed → you MUST NOT end a round outside the permitted round ends, on a progress summary, intermediate task completion, an assessment or plan handoff offering to start on the user's go-ahead, or any question or closing offer `confirming-with-the-user` forbids.
 - A checkpoint finding cannot be cleared and the gate lets the round through → you MUST name that finding explicitly in your report rather than leaving it silent.
-- All acceptance items are checked and all checkpoint checks are clear, `deadline=` expires, the user ends the mode, or the conversation shifts to an unrelated task → you MUST disarm in that same round (removing the sentinel, `.omnipowers/continuous-mode.owner`, `.omnipowers/continuous-gate*.last`, the hook registration, and the installed gate script), MUST NOT promote non-goal checkpoint findings into the acceptance list without user approval, and MUST NOT ask whether to keep the mode on.
+- All acceptance items are checked and all checkpoint checks are clear, `deadline=` expires (other than a `managed-mode` `deadline=` cleared on handover above), the user ends the mode, or the conversation shifts to an unrelated task → you MUST disarm in that same round (removing the sentinel, `.omnipowers/continuous-mode.owner`, `.omnipowers/continuous-gate*.last`, the hook registration, and the installed gate script), MUST NOT promote non-goal checkpoint findings into the acceptance list without user approval, and MUST NOT ask whether to keep the mode on.
 
 ## Red Flags — STOP
 
