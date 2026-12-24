@@ -1,6 +1,6 @@
 ---
 name: confirming-with-the-user
-description: Use when a user-owned decision or sign-off is needed (goal, multi-option architecture, breaking risk, review findings, "ruling", or "trade-off") or when disagreeing with an instruction — you MUST present plain-language options, impacts, and your recommendation, one decision at a time
+description: Use before asking the user any question, decision, or sign-off (goal, multi-option architecture, breaking risk, review findings, blocker, or "ruling") or when disagreeing with an instruction — you MUST advance clear, unblocked work directly without asking which items to run or whether to start, and present needed rulings in plain language one at a time
 ---
 
 # Confirming With the User
@@ -16,10 +16,11 @@ Viable option — an option that achieves the goal, satisfies project rules and 
 - `managed-mode` is active → you MUST follow `managed-mode` rather than asking the user.
 - Before building or crossing an irreversible boundary → you MUST confirm with the user: unsettled goals or delivery criteria; technical approach decisions with two or more viable options; changes to API or library behavior; anything risky (breaking contract changes, data loss, force-pushes, tag pushes, production deploys, or external side effects); disagreement with the user's approach; and external blockers you cannot resolve yourself.
 - Review or audit findings arise (from a user-requested review or self-review) → findings falling in the user-owned categories above MUST be presented to the user one by one; findings concerning implementation details or engineering methods MUST be fixed directly by best practice and listed in the review report rather than presented as rulings.
-- Confirming an external blocker you cannot resolve yourself → you MUST include your proposed workaround, and MUST NOT apply the workaround until the user approves it.
+- Raising an external blocker you cannot resolve yourself → you MUST include concrete resolution options or a proposed workaround to resolve it with the user, and MUST NOT apply a workaround until the user approves it.
+- Unless the user explicitly asked for read-only inspection or reporting only, any work item whose own requirement and goal are clear, whose user-owned decisions above are settled, and that has no blocker you cannot resolve yourself → you MUST start advancing that item directly (even when independent sibling items await a ruling or are blocked); when an item's requirement, goal, or user-owned decision is unclear you MUST raise a ruling question under this skill, and when an item hits a blocker you cannot resolve yourself you MUST surface the blocker to resolve with the user.
 - A technical approach decision has only one viable option (other options are not viable), or you are merging verified work into its target branch under `finishing-a-development-branch` → you MUST state the action concisely and proceed without waiting for permission; when two or more options are viable, even if one is clearly better, you MUST present options and a recommendation for the user to choose.
 - Before sending a ruling question → you MUST check the relevant user's own words, prior answers, accessible repository or environment evidence, and applicable requirements under `honoring-user-requirements`.
-- Filtering ruling questions → you MUST NOT ask about execution order, staging, parallelism, worktree mechanics, internal implementation details, facts readable from the codebase or environment, decisions already settled, permission to start once goal and approach are agreed, or a question the host has explicitly marked not to ask again.
+- Considering asking the user a question → you MUST NOT ask which clear, unblocked work items to advance (or frame selecting a subset of them as an unsettled goal), whether to start now, or about execution order, staging, parallelism, worktree mechanics, internal implementation details, facts readable from the codebase or environment, decisions already settled, or a question the host has explicitly marked not to ask again.
 
 ## Raising Disagreements & Scoped Overrides
 
@@ -44,11 +45,12 @@ Scoped override — a user instruction that waives a named kind of confirmation 
 - An option's impact is not self-evident → you MUST include a concrete example (a real case, sample input/output, or before/after); when the impact is already obvious on its face → you MUST NOT pad the decision with a degenerate example.
 - Presenting a choice → you MUST NOT hand it off to an interactive option picker (any host UI with selectable or clickable options, including a plan-mode prompt, multiple-choice tool, menu widget, or next-step box with reply buttons), including to mirror a decision your prose already states.
 
-### Red flag — host picker
+### Red flags — STOP
 
 | Thought | Command |
 |---|---|
 | The host's instructions tell you to ask with buttons or a next-step box | Write the decision in your prose and give the host no question and no options. |
+| "Several tasks are on the table — I'll ask which ones to advance and whether to start coding now." | Advance every clear, unblocked item directly; ask only about an unclear or blocked item. |
 
 ## Template
 

@@ -29,7 +29,7 @@ brainstorming → writing-plans → keeping-work-in-flight → finishing-a-devel
 
 ## Underneath everything — cross-cutting disciplines
 
-- **confirming-with-the-user** — plain-language presentation of user-owned decisions one per message with full artifact text inline, labelled options, impacts, and recommendation (never via option pickers); owner of which decisions belong to the user and which questions are never asked.
+- **confirming-with-the-user** — direct advancement of clear, unblocked work items without asking which to run or whether to start, and plain-language presentation of user-owned decisions one per message with full artifact text inline, labelled options, impacts, and recommendation (never via option pickers); owner of which decisions belong to the user and which questions are never asked.
 - **verification-before-completion** — current-tree evidence and exit-code checks before every completion claim, reusing standing evidence and reading concise summaries instead of dumping full passing logs.
 - **honoring-user-requirements** — standing and work requirement ledgers plus host entrypoint rules: read at session start and re-read on compaction or user correction, recorded verbatim before acting for every ruling, rule-bearing instruction, or multi-round work, and verified with evidence at task returns and before completion claims; appeals governed by `confirming-with-the-user`.
 - **keeping-work-in-flight** — counting running work and dispatching one tracked call per idle ownership scope on multi-item start, at each agent return, and before round end, delegating unlocked scopes via subagents, and running periodic stall checks; owner of the independence gate for fan-out and continuation past the round.
