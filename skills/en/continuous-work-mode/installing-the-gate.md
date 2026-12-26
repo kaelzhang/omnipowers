@@ -5,6 +5,7 @@
 ## Stop-Time Gate Contract
 
 - Arming continuous work mode → you MUST install the gate without asking for extra permission, MUST name the config file changed when confirming arming, and MUST NOT install a gate variant that blocks unconditionally.
+- Arming or re-arming the mode → you MUST clear any stale `.omnipowers/continuous-mode.owner` and `.omnipowers/continuous-gate*.last`, and when `$ANTIGRAVITY_CONVERSATION_ID` (or the host session identifier) is set in the environment you MUST write it to `.omnipowers/continuous-mode.owner` immediately so no sibling workspace session can claim ownership.
 - Installing the gate on any host → the installation MUST run before the turn ends, block the stop on refusal, deliver printed findings back to the agent, and release repeated identical states without deadlocking.
 
 ## Claude Code (`.claude/settings.local.json`)

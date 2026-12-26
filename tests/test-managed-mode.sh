@@ -30,8 +30,25 @@ assert_contains "$mm_zh" '将评估、技术评审请求与希望支持的能力
 assert_contains "$cwm_en" 'an assessment or plan handoff offering to start on the user'\''s go-ahead' "en continuous-work-mode forbids stopping on post-assessment go-ahead handoffs"
 assert_contains "$cwm_zh" '产出评估或方案后附被动等开工邀约' "zh-CN continuous-work-mode forbids stopping on post-assessment go-ahead handoffs"
 
-# 3. English managed-mode and continuous-work-mode SKILL.md contain zero CJK/fullwidth characters
-if python3 - "$OMNIPOWERS_ROOT/skills/en/managed-mode/SKILL.md" "$OMNIPOWERS_ROOT/skills/en/continuous-work-mode/SKILL.md" <<'PY'
+# 2b. Anti-premature-exit & end-to-end wiring / peer-deliverable / Delivery-blockers guards (R70)
+ca_en="$(skill_md code-auditing en)"
+ca_zh="$(skill_md code-auditing zh-CN)"
+ig_en="$(cat "$OMNIPOWERS_ROOT/skills/en/continuous-work-mode/installing-the-gate.md")"
+ig_zh="$(cat "$OMNIPOWERS_ROOT/skills/zh-CN/continuous-work-mode/installing-the-gate.md")"
+
+assert_contains "$cwm_en" 'Arming, re-arming, or disarming the mode, or the stop-time gate is absent → read `@installing-the-gate\.md`' "en continuous-work-mode loads installing-the-gate on re-arming even when gate is already present"
+assert_contains "$cwm_zh" '启用、重新启用或停用模式，或轮次结束闸门尚未安装时 → 读 `@installing-the-gate\.md`' "zh-CN continuous-work-mode loads installing-the-gate on re-arming even when gate is already present"
+assert_contains "$ig_en" 'Arming or re-arming the mode.*MUST clear any stale `\.omnipowers/continuous-mode\.owner`.*write it to `\.omnipowers/continuous-mode\.owner` immediately' "en installing-the-gate binds continuous-mode.owner immediately on arming"
+assert_contains "$ig_zh" '启用或重新启用模式时.*MUST 先清除陈旧的 `\.omnipowers/continuous-mode\.owner`.*立即将它写入 `\.omnipowers/continuous-mode\.owner`' "zh-CN installing-the-gate binds continuous-mode.owner immediately on arming"
+assert_contains "$cwm_en" 'MUST NOT mark an item `\[x\]` on an unwired library, skeleton, or unit-only pass.*MUST add or reopen the corresponding `- \[ \]` items in `\.omnipowers/continuous-mode`' "en continuous-work-mode forbids checking off unwired skeletons and mandates adding peer/review gap items"
+assert_contains "$cwm_zh" 'MUST NOT 仅凭未接线的底层库、骨架或局部单测将条目勾为 `\[x\]`.*MUST 在 `\.omnipowers/continuous-mode` 中补列或重新打开对应的 `- \[ \]` 条目' "zh-CN continuous-work-mode forbids checking off unwired skeletons and mandates adding peer/review gap items"
+assert_contains "$mm_en" 'Before `deadline=` has passed and without the user'\''s explicit instruction to exit.*MUST NOT delete `\.omnipowers/managed-mode`, exit the mode, or start replaying rulings' "en managed-mode blocks premature pre-deadline exit and ruling replay while wiring/review/tests are incomplete"
+assert_contains "$mm_zh" '未过 `deadline=` 截止时间且用户未明确指示退出时.*MUST NOT 删除 `\.omnipowers/managed-mode`、提前退出托管模式或开始向用户回放裁定提问' "zh-CN managed-mode blocks premature pre-deadline exit and ruling replay while wiring/review/tests are incomplete"
+assert_contains "$ca_en" 'Critical or Important by substance \(regardless of heading label, including `Delivery blockers`.*disarming `continuous-work-mode` or exiting `managed-mode` on delivery' "en code-auditing gates Delivery blockers by substance before disarming continuous/managed mode"
+assert_contains "$ca_zh" '实质上属于 Critical 或 Important（不论评审者采用何种标题标签，含 `Delivery blockers`.*因交付停用 `continuous-work-mode` 或退出 `managed-mode`' "zh-CN code-auditing gates Delivery blockers by substance before disarming continuous/managed mode"
+
+# 3. English managed-mode, continuous-work-mode, installing-the-gate, and code-auditing contain zero CJK/fullwidth characters
+if python3 - "$OMNIPOWERS_ROOT/skills/en/managed-mode/SKILL.md" "$OMNIPOWERS_ROOT/skills/en/continuous-work-mode/SKILL.md" "$OMNIPOWERS_ROOT/skills/en/continuous-work-mode/installing-the-gate.md" "$OMNIPOWERS_ROOT/skills/en/code-auditing/SKILL.md" <<'PY'
 import pathlib, re, sys
 pat = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f\U00020000-\U000323af]")
 for p in sys.argv[1:]:
@@ -40,9 +57,9 @@ for p in sys.argv[1:]:
 sys.exit(0)
 PY
 then
-  ok "en managed-mode and continuous-work-mode contain zero CJK/fullwidth characters"
+  ok "en managed-mode, continuous-work-mode, installing-the-gate, and code-auditing contain zero CJK/fullwidth characters"
 else
-  bad "en managed-mode or continuous-work-mode contains CJK/fullwidth characters"
+  bad "en managed-mode, continuous-work-mode, installing-the-gate, or code-auditing contains CJK/fullwidth characters"
 fi
 
 summary

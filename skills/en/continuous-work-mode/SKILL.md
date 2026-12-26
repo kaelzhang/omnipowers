@@ -22,7 +22,7 @@ THE QUEUE IS CHECKED BY A COMMAND, NOT BY MEMORY — REPORTING IS THE LAST STEP,
 
 ## Arming & Sentinel
 
-- The stop-time gate is absent → read `@installing-the-gate.md` and apply it.
+- Arming, re-arming, or disarming the mode, or the stop-time gate is absent → read `@installing-the-gate.md` and apply it.
 
 Sentinel — `<project-root>/.omnipowers/continuous-mode`, whose presence arms the mode and whose absence disarms it, followed by at least one observable `- [ ]` acceptance item:
 
@@ -36,21 +36,22 @@ repo=<path to another repo to watch>         # optional, repeatable
 ```
 
 - `.omnipowers/` is not git-ignored → you MUST add `.omnipowers/` to `.gitignore` and commit that change as its own commit before writing the sentinel.
-- Writing the acceptance list → you MUST derive observable product outcomes in one pass from what the user already stated, MUST NOT research, design, or add scope while arming, and MUST check each item off as it lands.
+- Writing the acceptance list → you MUST derive end-to-end observable product outcomes in one pass from what the user already stated, and MUST NOT research, design, or add scope while arming.
+- Checking off or updating acceptance items → you MUST NOT mark an item `[x]` on an unwired library, skeleton, or unit-only pass while production entrypoints, UI integration, real I/O sinks, or required test tiers remain incomplete, and when an in-goal upstream deliverable arrives from a peer agent or a review or test run exposes in-goal gaps or regressions you MUST add or reopen the corresponding `- [ ]` items in `.omnipowers/continuous-mode`.
 
 ## Goal Discipline & Checkpoint Order
 
-- The mode is armed → you MUST NOT ask whether to continue, keep, pause, or end the mode; when the user changes the goal (or accepts a new goal you proposed under `confirming-with-the-user`), you MUST rewrite `goal=` and the acceptance list, and MUST NOT mutate the sentinel on an unanswered proposal or end a round solely to propose new scope while open items remain unblocked.
+- The mode is armed → you MUST NOT ask whether to continue, keep, pause, or end the mode; when the user changes the goal (or accepts a new goal you proposed under `confirming-with-the-user`), you MUST rewrite `goal=` and the acceptance list, and MUST NOT mutate the sentinel on an unanswered new-goal proposal or end a round solely to propose new scope while open items remain unblocked.
 - Right after arming the mode or rewriting the goal and acceptance list → you MUST immediately run the Dispatch Block of `keeping-work-in-flight` across the open acceptance items rather than working through the list serially from item 1.
 - At a task return or before ending a round → you MUST run `@checkpoint.sh` (or the installed gate script in report mode), then run the Dispatch Block of `keeping-work-in-flight` against open acceptance items and checkpoint findings while counting still-running work yourself.
 
 ## Permitted Round Ends & Disarming
 
-Permitted round end — delivery of the goal with all acceptance items checked and all checkpoint checks clear (disarming in that same round); a decision `confirming-with-the-user` assigns to the user; expiry of `deadline=`; or the user's explicit stop.
+Permitted round end — delivery of the goal with all acceptance items verified end-to-end and checked and all checkpoint checks, affected test suites, and required reviews clear (disarming in that same round); a decision `confirming-with-the-user` assigns to the user; expiry of `deadline=`; or the user's explicit stop.
 
 - The mode is armed → you MUST NOT end a round outside the permitted round ends, on a progress summary, intermediate task completion, an assessment or plan handoff offering to start on the user's go-ahead, or any question or closing offer `confirming-with-the-user` forbids.
 - A checkpoint finding cannot be cleared and the gate lets the round through → you MUST name that finding explicitly in your report rather than leaving it silent.
-- All acceptance items are checked and all checkpoint checks are clear, `deadline=` expires (other than a `managed-mode` `deadline=` cleared on handover above), the user ends the mode, or the conversation shifts to an unrelated task → you MUST disarm in that same round (removing the sentinel, `.omnipowers/continuous-mode.owner`, `.omnipowers/continuous-gate*.last`, the hook registration, and the installed gate script), MUST NOT promote non-goal checkpoint findings into the acceptance list without user approval, and MUST NOT ask whether to keep the mode on.
+- All acceptance items are verified end-to-end and checked with all checkpoint checks, affected test suites, and required reviews clear, `deadline=` expires (other than a `managed-mode` `deadline=` cleared on handover above), the user ends the mode, or the conversation shifts to an unrelated task → you MUST disarm in that same round (removing the sentinel, `.omnipowers/continuous-mode.owner`, `.omnipowers/continuous-gate*.last`, the hook registration, and the installed gate script), MUST NOT promote pre-existing unrelated findings into the acceptance list without user approval (regressions caused by your in-goal changes belong to the active goal), and MUST NOT ask whether to keep the mode on.
 
 ## Red Flags — STOP
 

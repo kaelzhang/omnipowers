@@ -38,6 +38,7 @@ AGENT_ID=""
 HOOK_EVENT=""
 TERM_REASON=""
 FULLY_IDLE="true"
+HOOK_CWD=""
 
 if [ "$MODE" = gate ] && [ -n "$STDIN_JSON" ]; then
   if command -v python3 >/dev/null 2>&1; then
@@ -55,6 +56,7 @@ print(clean(d.get("agent_id") or d.get("agentId") or ""))
 print(clean(d.get("hookEventName") or d.get("hook_event_name") or ""))
 print(clean(d.get("terminationReason") or ""))
 print("false" if d.get("fullyIdle") is False else "true")
+print(clean(d.get("cwd") or ""))
 ' 2>/dev/null || true)
     if [ -n "$py_parsed" ]; then
       {
@@ -64,6 +66,7 @@ print("false" if d.get("fullyIdle") is False else "true")
         IFS= read -r HOOK_EVENT || true
         IFS= read -r TERM_REASON || true
         IFS= read -r FULLY_IDLE || true
+        IFS= read -r HOOK_CWD || true
       } <<< "$py_parsed"
     fi
   else
@@ -73,6 +76,7 @@ print("false" if d.get("fullyIdle") is False else "true")
     AGENT_ID=$(printf '%s' "$STDIN_JSON" | sed -En 's/.*"(agent_id|agentId)"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p' | head -1)
     HOOK_EVENT=$(printf '%s' "$STDIN_JSON" | sed -En 's/.*"(hookEventName|hook_event_name)"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p' | head -1)
     TERM_REASON=$(printf '%s' "$STDIN_JSON" | sed -En 's/.*"terminationReason"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -1)
+    HOOK_CWD=$(printf '%s' "$STDIN_JSON" | sed -En 's/.*"cwd"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' | head -1 | sed -E 's/\\(["\\/])/\1/g')
     case "$STDIN_JSON" in *'"fullyIdle":false'*|*'"fullyIdle": false'*) FULLY_IDLE="false" ;; esac
   fi
 fi
@@ -94,7 +98,7 @@ find_sentinel_up() {
   local d="$1" stop="${2:-}"
   [ -n "$d" ] && d=$(cd "$d" 2>/dev/null && pwd -P || true)
   while [ -n "$d" ]; do
-    if [ -f "$d/.omnipowers/continuous-mode" ]; then
+    if [ -f "$d/.omnipowers/continuous-mode" ] || [ -f "$d/.omnipowers/managed-mode" ]; then
       printf '%s' "$d"
       return 0
     fi
@@ -120,42 +124,47 @@ fi
 
 GIT_TOP=$(git rev-parse --show-toplevel 2>/dev/null || true)
 [ -n "$GIT_TOP" ] && GIT_TOP=$(cd "$GIT_TOP" 2>/dev/null && pwd -P || true)
+PWD_P=$(pwd -P 2>/dev/null || printf '%s' "$PWD")
 
 ROOT=""
-if [ -n "$GIT_TOP" ]; then
-  ROOT=$(find_sentinel_up "$PWD" "$GIT_TOP" || true)
-elif [ -f "$PWD/.omnipowers/continuous-mode" ]; then
-  ROOT=$(pwd -P 2>/dev/null || printf '%s' "$PWD")
-fi
-if [ -z "$ROOT" ] && [ -n "$HOOK_PARENT" ] && [ -f "$HOOK_PARENT/.omnipowers/continuous-mode" ]; then
-  ROOT="$HOOK_PARENT"
-fi
-if [ -z "$ROOT" ]; then
+if [ -n "$HOOK_PARENT" ]; then
+  case "$PWD_P/" in
+    "$HOOK_PARENT/"*)
+      ROOT=$(find_sentinel_up "$PWD_P" "$HOOK_PARENT" || true)
+      ;;
+  esac
+  [ -z "$ROOT" ] && ROOT="$HOOK_PARENT"
+else
   if [ -n "$GIT_TOP" ]; then
-    ROOT="$GIT_TOP"
-  elif [ "$IS_SKILL_SOURCE" = 0 ] && [ -n "$SCRIPT_DIR" ]; then
-    ROOT=$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)
-    [ -n "$ROOT" ] && ROOT=$(cd "$ROOT" 2>/dev/null && pwd -P || true)
-    [ -z "$ROOT" ] && [ -n "$HOOK_PARENT" ] && ROOT="$HOOK_PARENT"
+    ROOT=$(find_sentinel_up "$PWD_P" "$GIT_TOP" || true)
+  elif [ -f "$PWD_P/.omnipowers/continuous-mode" ] || [ -f "$PWD_P/.omnipowers/managed-mode" ]; then
+    ROOT="$PWD_P"
+  fi
+  if [ -z "$ROOT" ]; then
+    if [ -n "$GIT_TOP" ]; then
+      ROOT="$GIT_TOP"
+    elif [ "$IS_SKILL_SOURCE" = 0 ] && [ -n "$SCRIPT_DIR" ]; then
+      ROOT=$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)
+      [ -n "$ROOT" ] && ROOT=$(cd "$ROOT" 2>/dev/null && pwd -P || true)
+    fi
   fi
 fi
 [ -n "$ROOT" ] || { [ "$MODE" = gate ] && gate_allow || exit 0; }
 WORK_ROOT="$ROOT"
-if [ ! -f "$ROOT/.omnipowers/continuous-mode" ]; then
+if [ ! -f "$ROOT/.omnipowers/continuous-mode" ] && [ ! -f "$ROOT/.omnipowers/managed-mode" ]; then
   GIT_COMMON_DIR=$(git -C "$ROOT" rev-parse --git-common-dir 2>/dev/null || true)
   if [ -n "$GIT_COMMON_DIR" ]; then
     COMMON_ROOT=$(cd "$ROOT" && cd "$GIT_COMMON_DIR/.." 2>/dev/null && pwd -P || true)
-    if [ -n "${COMMON_ROOT:-}" ] && [ -f "$COMMON_ROOT/.omnipowers/continuous-mode" ]; then
+    if [ -n "${COMMON_ROOT:-}" ] && { [ -f "$COMMON_ROOT/.omnipowers/continuous-mode" ] || [ -f "$COMMON_ROOT/.omnipowers/managed-mode" ]; }; then
       ROOT="$COMMON_ROOT"
     fi
   fi
 fi
 
 SENTINEL="$ROOT/.omnipowers/continuous-mode"
+MANAGED_FILE="$ROOT/.omnipowers/managed-mode"
 MARKER="$ROOT/.omnipowers/continuous-gate.last"
 OWNER="$ROOT/.omnipowers/continuous-mode.owner"
-
-if [ "$MODE" = gate ] && [ ! -f "$SENTINEL" ]; then gate_allow; fi
 
 IS_SUBAGENT_STOP=0
 case "$(printf '%s' "$HOOK_EVENT" | tr '[:upper:]' '[:lower:]')" in
@@ -248,7 +257,7 @@ add_repo() {
   REPOS+=("$candidate")
 }
 
-GOAL=""; DEADLINE=""; NO_PUSH=0; DEFECTS=(); REPOS=()
+GOAL=""; DEADLINE=""; NO_PUSH=0; SENTINEL_OWNER=""; DEFECTS=(); REPOS=(); SCOPE_DIRS=()
 add_repo "$ROOT"
 [ "$WORK_ROOT" != "$ROOT" ] && add_repo "$WORK_ROOT"
 
@@ -258,6 +267,7 @@ if [ -f "$SENTINEL" ]; then
     case "$k" in
       ""|\#*|-*|\**) continue ;;
       goal)         GOAL="$(trim "${v:-}")" ;;
+      owner)        SENTINEL_OWNER="$(strip_comment "${v:-}")" ;;
       defects)      v="$(strip_comment "${v:-}")"; [ -n "$v" ] && DEFECTS+=("$v") ;;
       repo)
         v="$(strip_comment "${v:-}")"
@@ -266,6 +276,8 @@ if [ -f "$SENTINEL" ]; then
             /*) ;;
             *)  v="$(cd "$ROOT" && cd "$v" 2>/dev/null && pwd -P)" || v="$ROOT/$v" ;;
           esac
+          [ -d "$v" ] && v="$(cd "$v" 2>/dev/null && pwd -P || printf '%s' "$v")"
+          SCOPE_DIRS+=("$v")
           add_repo "$v"
         fi
         ;;
@@ -319,21 +331,96 @@ PY
   esac
 }
 
+MANAGED_ACTIVE=0
+if [ -f "$MANAGED_FILE" ]; then
+  managed_dl=""
+  while IFS='=' read -r mk mv || [ -n "$mk" ]; do
+    mk="$(trim "$mk")"
+    if [ "$mk" = "deadline" ]; then
+      managed_dl="$(strip_comment "${mv:-}")"
+      break
+    fi
+  done < "$MANAGED_FILE"
+  if [ -z "$managed_dl" ] || ! deadline_is_passed "$managed_dl"; then
+    MANAGED_ACTIVE=1
+  fi
+fi
+
+MANAGED_ACTIVE_ORPHAN=0
+[ ! -f "$SENTINEL" ] && [ "$MANAGED_ACTIVE" = 1 ] && MANAGED_ACTIVE_ORPHAN=1
+
+cwd_in_scope() {
+  local c="$1" cp parent sd root_top root_rel root_gc cwd_top cwd_gc wt_scope
+  [ -z "$c" ] && return 0
+  while [ -n "$c" ] && [ ! -d "$c" ]; do
+    parent=$(dirname "$c" 2>/dev/null || true)
+    [ -z "$parent" ] || [ "$parent" = "$c" ] && return 1
+    c="$parent"
+  done
+  [ -d "$c" ] || return 1
+  cp=$(cd "$c" 2>/dev/null && pwd -P || printf '%s' "$c")
+  case "$cp/" in
+    "$ROOT/"*|"$WORK_ROOT/"*) return 0 ;;
+  esac
+  for sd in ${SCOPE_DIRS[@]+"${SCOPE_DIRS[@]}"}; do
+    case "$cp/" in "$sd/"*) return 0 ;; esac
+  done
+  root_top=$(git -C "$ROOT" rev-parse --show-toplevel 2>/dev/null || true)
+  [ -n "$root_top" ] && root_top=$(cd "$root_top" 2>/dev/null && pwd -P || printf '%s' "$root_top")
+  root_rel=""
+  if [ -n "$root_top" ]; then
+    case "$ROOT" in
+      "$root_top") root_rel="" ;;
+      "$root_top/"*) root_rel="${ROOT#"$root_top/"}" ;;
+    esac
+  fi
+  root_gc=$(git -C "$ROOT" rev-parse --git-common-dir 2>/dev/null || true)
+  cwd_gc=$(git -C "$cp" rev-parse --git-common-dir 2>/dev/null || true)
+  if [ -n "$root_gc" ] && [ -n "$cwd_gc" ]; then
+    root_gc=$(cd "$ROOT" && cd "$root_gc" 2>/dev/null && pwd -P || printf '%s' "$root_gc")
+    cwd_gc=$(cd "$cp" && cd "$cwd_gc" 2>/dev/null && pwd -P || printf '%s' "$cwd_gc")
+    if [ "$root_gc" = "$cwd_gc" ]; then
+      cwd_top=$(git -C "$cp" rev-parse --show-toplevel 2>/dev/null || true)
+      [ -n "$cwd_top" ] && cwd_top=$(cd "$cwd_top" 2>/dev/null && pwd -P || printf '%s' "$cwd_top")
+      if [ -n "$cwd_top" ]; then
+        wt_scope="$cwd_top${root_rel:+/$root_rel}"
+        case "$cp/" in "$wt_scope/"*) return 0 ;; esac
+      fi
+    fi
+  fi
+  return 1
+}
+
+IN_SCOPE=0
+cwd_in_scope "${HOOK_CWD:-}" && IN_SCOPE=1
+
+if [ "$MODE" = gate ] && [ ! -f "$SENTINEL" ] && [ "$MANAGED_ACTIVE_ORPHAN" = 0 ]; then
+  if [ "$IS_SUBAGENT_STOP" = 0 ] && [ "$IN_SCOPE" = 1 ]; then
+    rm -f "$OWNER" "$ROOT"/.omnipowers/continuous-gate*.last 2>/dev/null || true
+  fi
+  gate_allow
+fi
+
 DEADLINE_PASSED=0
 if [ -n "$DEADLINE" ] && deadline_is_passed "$DEADLINE"; then
   DEADLINE_PASSED=1
 fi
 
-# The mode belongs to the session that armed it; another session's stop is
-# none of its business. Ownership is claimed atomically on the gate's first fire
-# (never by SubagentStop).
+# The mode belongs to the session in this workspace that armed it; a foreign
+# workspace session in a multi-root project must neither hijack $OWNER nor be
+# blocked. Claim ownership before early fullyIdle=false exit so Turn 1 binds it.
 if [ "$MODE" = gate ]; then
-  if [ "$GATE_PROTO" = antigravity ]; then
-    [ "$FULLY_IDLE" = "false" ] && gate_allow
-    case "$TERM_REASON" in
-      ""|NO_TOOL_CALL|model_stop) ;;
-      *) gate_allow ;;
-    esac
+  if [ "$IN_SCOPE" = 0 ]; then
+    if [ -z "$HOOK_SESSION" ] || [ ! -f "$OWNER" ] || [ "$(cat "$OWNER" 2>/dev/null)" != "$HOOK_SESSION" ]; then
+      gate_allow
+    fi
+  fi
+  if [ "$IS_SUBAGENT_STOP" = 0 ]; then
+    if [ -n "$SENTINEL_OWNER" ]; then
+      { mkdir -p "$(dirname "$OWNER")" && printf '%s' "$SENTINEL_OWNER" > "$OWNER"; } 2>/dev/null || true
+    elif [ "$MANAGED_ACTIVE" = 1 ] && [ -f "$OWNER" ] && [ "$MANAGED_FILE" -nt "$OWNER" ]; then
+      rm -f "$OWNER" 2>/dev/null || true
+    fi
   fi
   if [ -n "$HOOK_SESSION" ]; then
     if [ "$IS_SUBAGENT_STOP" = 1 ]; then
@@ -348,6 +435,13 @@ if [ "$MODE" = gate ]; then
       fi
     fi
   fi
+  if [ "$GATE_PROTO" = antigravity ]; then
+    [ "$FULLY_IDLE" = "false" ] && gate_allow
+    case "$TERM_REASON" in
+      ""|NO_TOOL_CALL|model_stop) ;;
+      *) gate_allow ;;
+    esac
+  fi
   [ "$DEADLINE_PASSED" = 1 ] && gate_allow
 fi
 
@@ -355,6 +449,7 @@ FINDINGS=()
 add() { FINDINGS+=("$1"); }
 
 [ "$DEADLINE_PASSED" = 1 ] && add "deadline passed: $DEADLINE"
+[ "$MANAGED_ACTIVE_ORPHAN" = 1 ] && add "managed-mode active without .omnipowers/continuous-mode sentinel — restore .omnipowers/continuous-mode or exit managed-mode only after full delivery or deadline"
 
 # 0. The acceptance list is what "delivered" means. Unchecked items outrank
 #    everything else below: the mode is not done while one is open.
@@ -522,6 +617,7 @@ if [ "$MODE" = report ]; then report; exit 0; fi
 state_payload="$(
   printf '%s\n' "${FINDINGS[@]}"
   [ -f "$SENTINEL" ] && hash_file "$SENTINEL"
+  [ -f "$MANAGED_FILE" ] && hash_file "$MANAGED_FILE"
   for d in ${DEFECTS[@]+"${DEFECTS[@]}"}; do
     if [ -f "$WORK_ROOT/$d" ]; then hash_file "$WORK_ROOT/$d"
     elif [ -f "$ROOT/$d" ]; then hash_file "$ROOT/$d"

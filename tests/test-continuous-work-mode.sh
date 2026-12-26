@@ -444,4 +444,114 @@ out_ro3="$(cd "$REOPEN_REPO" && printf '{"conversationId":"c-reopen","terminatio
 assert_contains "$out_ro3" '"decision":[[:space:]]*"continue"' "stop #3 blocks again when item A is re-opened after empty-queue release"
 rm -rf "$REOPEN_REPO"
 
+# 25. Multi-workspace Antigravity isolation: foreign workspace cwd does NOT hijack $OWNER when arming session stops with fullyIdle=false first
+MW_REPO="$TMP_DIR/ws_primary_repo"
+OTHER_WS="$TMP_DIR/ws_sibling_repo"
+git clone -q "$REMOTE" "$MW_REPO"
+git -C "$MW_REPO" config user.email t@example.com
+git -C "$MW_REPO" config user.name t
+mkdir -p "$MW_REPO/.agents/hooks" "$MW_REPO/.omnipowers" "$OTHER_WS"
+cp "$CKPT" "$MW_REPO/.agents/hooks/checkpoint.sh"
+printf 'goal=24h managed goal\n- [ ] wire feature UI and tests\n' > "$MW_REPO/.omnipowers/continuous-mode"
+# Step A: Primary session finishes Turn 1 with background tasks running (fullyIdle=false, cwd=MW_REPO)
+out_mw_p1="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-primary","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":false}' "$MW_REPO" | bash ./hooks/checkpoint.sh --gate)"
+[ "$out_mw_p1" = '{"decision":"stop"}' ] && ok "arming session with fullyIdle=false is allowed to await background tasks" || bad "fullyIdle=false blocked: $out_mw_p1"
+# Step B: Sibling workspace session finishes a turn (fullyIdle=true, cwd=OTHER_WS) while hooks.json runs from MW_REPO/.agents
+out_mw_serv="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-sibling","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$OTHER_WS" | bash ./hooks/checkpoint.sh --gate)"
+[ "$out_mw_serv" = '{"decision":"stop"}' ] \
+  && ok "foreign workspace cwd session is NOT blocked by another workspace's continuous-mode hook" \
+  || bad "foreign workspace session was falsely blocked: $out_mw_serv"
+[ "$(cat "$MW_REPO/.omnipowers/continuous-mode.owner" 2>/dev/null)" != "conv-sibling" ] \
+  && ok "foreign workspace session did NOT hijack continuous-mode.owner" \
+  || bad "foreign workspace session hijacked continuous-mode.owner"
+# Step C: Primary session stops idle (fullyIdle=true, cwd=MW_REPO) and MUST be gated
+out_mw_p2="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-primary","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_mw_p2" '"decision":[[:space:]]*"continue"' "owning workspace session is gated after foreign workspace stop"
+[ "$(cat "$MW_REPO/.omnipowers/continuous-mode.owner" 2>/dev/null)" = "conv-primary" ] \
+  && ok "owning workspace session owns continuous-mode.owner" \
+  || bad "expected conv-primary owner, got: $(cat "$MW_REPO/.omnipowers/continuous-mode.owner" 2>/dev/null)"
+
+# 26. Stale continuous-mode.owner predating a newly entered active .omnipowers/managed-mode is reclaimed; expired managed-mode does NOT clobber active continuous-mode.owner (R18)
+printf 'conv-stale-foreign' > "$MW_REPO/.omnipowers/continuous-mode.owner"
+rm -f "$MW_REPO/.omnipowers/continuous-gate"*.last
+sleep 1
+printf 'start=2026-12-25T13:34Z\ndeadline=2099-12-26T13:34Z\nrecord=.omnipowers/rulings.md\n' > "$MW_REPO/.omnipowers/managed-mode"
+printf 'goal=fresh 24h managed run\ndeadline=2099-12-26T13:34Z\n- [ ] finish end-to-end UI wiring\n' > "$MW_REPO/.omnipowers/continuous-mode"
+out_stale_reclaim="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-primary","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_stale_reclaim" '"decision":[[:space:]]*"continue"' "stale continuous-mode.owner older than active managed-mode does not short-circuit gate"
+[ "$(cat "$MW_REPO/.omnipowers/continuous-mode.owner" 2>/dev/null)" = "conv-primary" ] \
+  && ok "stale continuous-mode.owner reclaimed by active workspace session" \
+  || bad "stale continuous-mode.owner was not reclaimed: $(cat "$MW_REPO/.omnipowers/continuous-mode.owner" 2>/dev/null)"
+
+# Expired managed-mode newer than continuous-mode.owner does NOT clobber owner in report or gate mode (R18)
+rm -f "$MW_REPO/.omnipowers/continuous-gate"*.last
+sleep 1
+printf 'start=2020-01-01T00:00Z\ndeadline=2020-01-01T01:00Z\n' > "$MW_REPO/.omnipowers/managed-mode"
+printf 'goal=post-managed continuous run\n- [ ] remaining item\n' > "$MW_REPO/.omnipowers/continuous-mode"
+(cd "$MW_REPO" && bash ./.agents/hooks/checkpoint.sh >/dev/null)
+out_exp_foreign="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-intruder","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" | bash ./hooks/checkpoint.sh --gate)"
+[ "$out_exp_foreign" = '{"decision":"stop"}' ] && [ "$(cat "$MW_REPO/.omnipowers/continuous-mode.owner" 2>/dev/null)" = "conv-primary" ] \
+  && ok "expired managed-mode newer than owner does not wipe active continuous-mode.owner (R18)" \
+  || bad "expired managed-mode clobbered continuous-mode.owner: $(cat "$MW_REPO/.omnipowers/continuous-mode.owner" 2>/dev/null)"
+
+# 27. Active non-expired .omnipowers/managed-mode without .omnipowers/continuous-mode blocks premature stop; full disarm cleans orphan owner even with expired managed-mode absent
+printf 'start=2026-12-25T13:34Z\ndeadline=2099-12-26T13:34Z\n' > "$MW_REPO/.omnipowers/managed-mode"
+rm -f "$MW_REPO/.omnipowers/continuous-mode" "$MW_REPO/.omnipowers/continuous-gate"*.last
+out_mm_orphan="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-primary","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_mm_orphan" '"decision":[[:space:]]*"continue"' "active non-expired managed-mode blocks stop when continuous-mode sentinel is missing"
+assert_contains "$out_mm_orphan" 'managed-mode active without \.omnipowers/continuous-mode' "reports missing continuous-mode sentinel while managed-mode is active"
+rm -f "$MW_REPO/.omnipowers/managed-mode" "$MW_REPO/.omnipowers/continuous-gate"*.last
+out_disarmed_cleanup="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-primary","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" | bash ./hooks/checkpoint.sh --gate)"
+[ "$out_disarmed_cleanup" = '{"decision":"stop"}' ] && [ ! -f "$MW_REPO/.omnipowers/continuous-mode.owner" ] \
+  && ok "disarmed stop cleans up orphaned continuous-mode.owner" \
+  || bad "orphaned continuous-mode.owner survived full disarm"
+
+# 28. Dual-armed workspaces ($PWD=ws_B invoking ws_A hook), shell fallback escaped/deleted cwd, linked worktree cwd, and monorepo sibling subdirectory isolation
+WS_B="$TMP_DIR/ws_dual_b"
+git clone -q "$REMOTE" "$WS_B"
+git -C "$WS_B" config user.email t@example.com
+git -C "$WS_B" config user.name t
+mkdir -p "$WS_B/.agents/hooks" "$WS_B/.omnipowers"
+cp "$CKPT" "$WS_B/.agents/hooks/checkpoint.sh"
+printf 'goal=ws A goal\n- [ ] task A\n' > "$MW_REPO/.omnipowers/continuous-mode"
+printf 'goal=ws B goal\n- [ ] task B\n' > "$WS_B/.omnipowers/continuous-mode"
+# Invoke ws_A hook while process $PWD is WS_B and stopping session belongs to WS_B: ws_A hook MUST stay bound to MW_REPO and release WS_B untouched
+out_dual_a="$(cd "$WS_B" && printf '{"conversationId":"conv-ws-b","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$WS_B" | bash "$MW_REPO/.agents/hooks/checkpoint.sh" --gate)"
+out_dual_b="$(cd "$WS_B" && printf '{"conversationId":"conv-ws-b","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$WS_B" | bash "$WS_B/.agents/hooks/checkpoint.sh" --gate)"
+[ "$out_dual_a" = '{"decision":"stop"}' ] && [ ! -f "$MW_REPO/.omnipowers/continuous-mode.owner" ] \
+  && ok "ws_A hook invoked with PWD=ws_B stays bound to HOOK_PARENT and ignores ws_B session" \
+  || bad "ws_A hook cross-bound to ws_B: $out_dual_a"
+assert_contains "$out_dual_b" 'unmet: task B' "ws_B hook still blocks ws_B on first stop without double-toggle cancellation"
+
+# Shell fallback (no python3, POSIXLY_CORRECT=1): JSON-escaped slashes in foreign cwd & deleted foreign cwd do NOT hijack owner
+esc_other="$(printf '%s' "$OTHER_WS/removed_wt" | sed 's|/|\\/|g')"
+out_nopy_esc="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-nopy-foreign","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$esc_other" | POSIXLY_CORRECT=1 PATH="$NO_PY_BIN" "$NO_PY_BIN/bash" ./hooks/checkpoint.sh --gate)"
+[ "$out_nopy_esc" = '{"decision":"stop"}' ] && [ ! -f "$MW_REPO/.omnipowers/continuous-mode.owner" ] \
+  && ok "shell fallback parses JSON-escaped/deleted foreign cwd and prevents owner hijack" \
+  || bad "shell fallback failed on JSON-escaped/deleted foreign cwd: $out_nopy_esc"
+
+# Linked git worktree cwd IS recognized as in-scope for MW_REPO
+MW_WT="$TMP_DIR/ws_primary_wt"
+git -C "$MW_REPO" worktree add -q -b mw-wt-br "$MW_WT"
+out_wt_scope="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-wt-owner","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_WT" | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_wt_scope" 'unmet: task A' "linked git worktree cwd is recognized as in-scope and gated"
+git -C "$MW_REPO" worktree remove -f "$MW_WT"
+
+# Monorepo sibling subdirectory isolation: apps/web armed vs apps/api session stopping
+MONO_REPO="$TMP_DIR/mono_root"
+git clone -q "$REMOTE" "$MONO_REPO"
+git -C "$MONO_REPO" config user.email t@example.com
+git -C "$MONO_REPO" config user.name t
+mkdir -p "$MONO_REPO/apps/web/.agents/hooks" "$MONO_REPO/apps/web/.omnipowers" "$MONO_REPO/apps/api"
+cp "$CKPT" "$MONO_REPO/apps/web/.agents/hooks/checkpoint.sh"
+printf 'goal=web subproject\n- [ ] ship web\n' > "$MONO_REPO/apps/web/.omnipowers/continuous-mode"
+out_mono_api="$(cd "$MONO_REPO/apps/web/.agents" && printf '{"conversationId":"conv-mono-api","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MONO_REPO/apps/api" | bash ./hooks/checkpoint.sh --gate)"
+[ "$out_mono_api" = '{"decision":"stop"}' ] && [ ! -f "$MONO_REPO/apps/web/.omnipowers/continuous-mode.owner" ] \
+  && ok "monorepo sibling apps/api cwd does NOT hijack apps/web continuous-mode.owner" \
+  || bad "monorepo sibling apps/api hijacked or was blocked: $out_mono_api"
+out_mono_web="$(cd "$MONO_REPO/apps/web/.agents" && printf '{"conversationId":"conv-mono-web","cwd":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MONO_REPO/apps/web" | bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_mono_web" 'unmet: ship web' "monorepo apps/web cwd claims owner and is gated"
+
+rm -rf "$MW_REPO" "$OTHER_WS" "$WS_B" "$MONO_REPO"
+
 summary
