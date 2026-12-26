@@ -10,16 +10,24 @@
 
 ## Claude Code (`.claude/settings.local.json`)
 
-- Running in Claude Code → you MUST copy `checkpoint.sh` from this skill's directory to `.claude/hooks/checkpoint.sh` and merge the `Stop` hook entry below into `.claude/settings.local.json` without overwriting unrelated settings:
+- Running in Claude Code → you MUST copy `checkpoint.sh` from this skill's directory to `.claude/hooks/checkpoint.sh` and merge the `PreToolUse` and `Stop` hook entries below into `.claude/settings.local.json` without overwriting unrelated settings:
 
 ```json
 {
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/checkpoint.sh\" --pre-tool" }
+        ]
+      }
+    ],
     "Stop": [
       {
         "matcher": "",
         "hooks": [
-          { "type": "command", "command": "bash .claude/hooks/checkpoint.sh --gate" }
+          { "type": "command", "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/checkpoint.sh\" --gate" }
         ]
       }
     ]
@@ -29,13 +37,21 @@
 
 ## Antigravity (`.agents/hooks.json`)
 
-- Running in Antigravity → you MUST copy `checkpoint.sh` from this skill's directory to `.agents/hooks/checkpoint.sh`, merge the `"continuous-work-mode"` entry below into `.agents/hooks.json` without modifying other keys, and MUST NOT end the round to ask the user to run `/goal`:
+- Running in Antigravity → you MUST copy `checkpoint.sh` from this skill's directory to `.agents/hooks/checkpoint.sh`, merge the `"continuous-work-mode"` `PreToolUse` and `Stop` entries below into `.agents/hooks.json` without modifying other keys, and MUST NOT end the round to ask the user to run `/goal`:
 
 ```json
 {
   "continuous-work-mode": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          { "type": "command", "command": "bash \"<project-root>/.agents/hooks/checkpoint.sh\" --pre-tool" }
+        ]
+      }
+    ],
     "Stop": [
-      { "type": "command", "command": "bash <project-root>/.agents/hooks/checkpoint.sh --gate" }
+      { "type": "command", "command": "bash \"<project-root>/.agents/hooks/checkpoint.sh\" --gate" }
     ]
   }
 }

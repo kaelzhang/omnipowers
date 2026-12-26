@@ -10,16 +10,24 @@
 
 ## Claude Code（`.claude/settings.local.json`）
 
-- 运行在 Claude Code 中时 → 你 MUST 将本技能目录下的 `checkpoint.sh` 复制到 `.claude/hooks/checkpoint.sh`，并将下方 `Stop` hook 条目合并进 `.claude/settings.local.json`（保留原有无关配置）：
+- 运行在 Claude Code 中时 → 你 MUST 将本技能目录下的 `checkpoint.sh` 复制到 `.claude/hooks/checkpoint.sh`，并将下方 `PreToolUse` 与 `Stop` hook 条目合并进 `.claude/settings.local.json`（保留原有无关配置）：
 
 ```json
 {
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/checkpoint.sh\" --pre-tool" }
+        ]
+      }
+    ],
     "Stop": [
       {
         "matcher": "",
         "hooks": [
-          { "type": "command", "command": "bash .claude/hooks/checkpoint.sh --gate" }
+          { "type": "command", "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/checkpoint.sh\" --gate" }
         ]
       }
     ]
@@ -29,13 +37,21 @@
 
 ## Antigravity（`.agents/hooks.json`）
 
-- 运行在 Antigravity 中时 → 你 MUST 将本技能目录下的 `checkpoint.sh` 复制到 `.agents/hooks/checkpoint.sh`，在不修改别的键的前提下将下方 `"continuous-work-mode"` 条目合并进 `.agents/hooks.json`，且 MUST NOT 为要求用户执行 `/goal` 而结束轮次：
+- 运行在 Antigravity 中时 → 你 MUST 将本技能目录下的 `checkpoint.sh` 复制到 `.agents/hooks/checkpoint.sh`，在不修改别的键的前提下将下方 `"continuous-work-mode"` 的 `PreToolUse` 与 `Stop` 条目合并进 `.agents/hooks.json`，且 MUST NOT 为要求用户执行 `/goal` 而结束轮次：
 
 ```json
 {
   "continuous-work-mode": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          { "type": "command", "command": "bash \"<project-root>/.agents/hooks/checkpoint.sh\" --pre-tool" }
+        ]
+      }
+    ],
     "Stop": [
-      { "type": "command", "command": "bash <project-root>/.agents/hooks/checkpoint.sh --gate" }
+      { "type": "command", "command": "bash \"<project-root>/.agents/hooks/checkpoint.sh\" --gate" }
     ]
   }
 }

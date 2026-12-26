@@ -28,6 +28,7 @@ Sentinel — `<project-root>/.omnipowers/continuous-mode`, whose presence arms t
 
 ```text
 goal=<one line: what this mode delivers>
+owner=<current session or conversation ID>   # optional: binds hook ownership immediately
 no_push=1                                    # optional: set only when the user said not to push, or host vcs sets another push time or place
 deadline=<YYYY-MM-DDTHH:MMZ>                 # optional: ISO-8601 UTC deadline
 defects=<path to a checklist file>           # optional, repeatable

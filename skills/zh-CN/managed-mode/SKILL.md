@@ -22,6 +22,7 @@ description: 仅在用户明确开启或结束托管模式，或 .omnipowers/man
 ```text
 start=<进入时 `date -u +%Y-%m-%dT%H:%MZ` 的输出>
 deadline=<start 加上用户说明的时长；未说明时加 10 小时>
+owner=<当前会话或 conversation ID>
 record=<裁定记录解析后的临时路径>
 ```
 

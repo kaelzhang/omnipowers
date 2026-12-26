@@ -30,7 +30,7 @@ assert_contains "$mm_zh" '将评估、技术评审请求与希望支持的能力
 assert_contains "$cwm_en" 'an assessment or plan handoff offering to start on the user'\''s go-ahead' "en continuous-work-mode forbids stopping on post-assessment go-ahead handoffs"
 assert_contains "$cwm_zh" '产出评估或方案后附被动等开工邀约' "zh-CN continuous-work-mode forbids stopping on post-assessment go-ahead handoffs"
 
-# 2b. Anti-premature-exit & end-to-end wiring / peer-deliverable / Delivery-blockers guards (R70)
+# 2b. Anti-premature-exit, quoted hook commands, & end-to-end wiring / peer-deliverable / Delivery-blockers guards
 ca_en="$(skill_md code-auditing en)"
 ca_zh="$(skill_md code-auditing zh-CN)"
 ig_en="$(cat "$OMNIPOWERS_ROOT/skills/en/continuous-work-mode/installing-the-gate.md")"
@@ -40,6 +40,14 @@ assert_contains "$cwm_en" 'Arming, re-arming, or disarming the mode, or the stop
 assert_contains "$cwm_zh" '启用、重新启用或停用模式，或轮次结束闸门尚未安装时 → 读 `@installing-the-gate\.md`' "zh-CN continuous-work-mode loads installing-the-gate on re-arming even when gate is already present"
 assert_contains "$ig_en" 'Arming or re-arming the mode.*MUST clear any stale `\.omnipowers/continuous-mode\.owner`.*write it to `\.omnipowers/continuous-mode\.owner` immediately' "en installing-the-gate binds continuous-mode.owner immediately on arming"
 assert_contains "$ig_zh" '启用或重新启用模式时.*MUST 先清除陈旧的 `\.omnipowers/continuous-mode\.owner`.*立即将它写入 `\.omnipowers/continuous-mode\.owner`' "zh-CN installing-the-gate binds continuous-mode.owner immediately on arming"
+assert_contains "$ig_en" 'CLAUDE_PROJECT_DIR.*\.claude/hooks/checkpoint\.sh.*--pre-tool' "en installing-the-gate quotes CLAUDE_PROJECT_DIR in Claude Code --pre-tool hook"
+assert_contains "$ig_zh" 'CLAUDE_PROJECT_DIR.*\.claude/hooks/checkpoint\.sh.*--pre-tool' "zh-CN installing-the-gate quotes CLAUDE_PROJECT_DIR in Claude Code --pre-tool hook"
+assert_contains "$ig_en" '\\"<project-root>/\.agents/hooks/checkpoint\.sh\\" --pre-tool' "en installing-the-gate quotes <project-root> in Antigravity --pre-tool hook"
+assert_contains "$ig_zh" '\\"<project-root>/\.agents/hooks/checkpoint\.sh\\" --pre-tool' "zh-CN installing-the-gate quotes <project-root> in Antigravity --pre-tool hook"
+assert_contains "$mm_en" 'owner=<current session or conversation ID>' "en managed-mode state template includes owner= field"
+assert_contains "$mm_zh" 'owner=<当前会话或 conversation ID>' "zh-CN managed-mode state template includes owner= field"
+assert_contains "$cwm_en" 'owner=<current session or conversation ID>' "en continuous-work-mode sentinel template includes owner= field"
+assert_contains "$cwm_zh" 'owner=<当前会话或 conversation ID>' "zh-CN continuous-work-mode sentinel template includes owner= field"
 assert_contains "$cwm_en" 'MUST NOT mark an item `\[x\]` on an unwired library, skeleton, or unit-only pass.*MUST add or reopen the corresponding `- \[ \]` items in `\.omnipowers/continuous-mode`' "en continuous-work-mode forbids checking off unwired skeletons and mandates adding peer/review gap items"
 assert_contains "$cwm_zh" 'MUST NOT 仅凭未接线的底层库、骨架或局部单测将条目勾为 `\[x\]`.*MUST 在 `\.omnipowers/continuous-mode` 中补列或重新打开对应的 `- \[ \]` 条目' "zh-CN continuous-work-mode forbids checking off unwired skeletons and mandates adding peer/review gap items"
 assert_contains "$mm_en" 'Before `deadline=` has passed and without the user'\''s explicit instruction to exit.*MUST NOT delete `\.omnipowers/managed-mode`, exit the mode, or start replaying rulings' "en managed-mode blocks premature pre-deadline exit and ruling replay while wiring/review/tests are incomplete"

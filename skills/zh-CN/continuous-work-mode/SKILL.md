@@ -28,6 +28,7 @@ description: 仅在用户明确开启或结束连续工作模式，或 managed-m
 
 ```text
 goal=<一行：本模式交付什么>
+owner=<当前会话或 conversation ID>            # 可选：立即绑定闸门会话所有权
 no_push=1                                    # 可选：仅在用户明确不要推送，或宿主 vcs 约定了别的推送时机或位置时设置
 deadline=<YYYY-MM-DDTHH:MMZ>                 # 可选：ISO-8601 UTC 截止时间
 defects=<检查清单文件的路径>                 # 可选，可重复

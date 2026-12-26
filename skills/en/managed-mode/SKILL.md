@@ -22,6 +22,7 @@ Managed state — `<project-root>/.omnipowers/managed-mode`, whose presence keep
 ```text
 start=<output of `date -u +%Y-%m-%dT%H:%MZ` at entry>
 deadline=<start plus user-stated duration, else plus 10 hours>
+owner=<current session or conversation ID>
 record=<resolved temporary path for the ruling record>
 ```
 
