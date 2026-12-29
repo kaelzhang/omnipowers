@@ -690,6 +690,27 @@ printf '{"content":"方案已经准备好，要不要开工？","step_index":10,
 rm -f "$MW_REPO/.omnipowers/continuous-gate"*.last
 out_mm_yaobuyao="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-pretool","cwd":"%s","transcriptPath":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" "$RULING_TR" | LC_ALL=C bash ./hooks/checkpoint.sh --gate)"
 assert_contains "$out_mm_yaobuyao" '"decision":[[:space:]]*"continue"' "active managed-mode gate catches standalone '要不要开工？' without negation self-cancellation"
+printf '{"content":"待设计稿完成并推送后，我可立即按最终定稿同步推进 1/2/3。","step_index":10,"thinking":"%s","type":"PLANNER_RESPONSE"}\n' "$long_clean_thinking" >> "$RULING_TR"
+rm -f "$MW_REPO/.omnipowers/continuous-gate"*.last
+out_mm_readiness="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-pretool","cwd":"%s","transcriptPath":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" "$RULING_TR" | LC_ALL=C bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_mm_readiness" '"decision":[[:space:]]*"continue"' "active managed-mode gate catches disguised '待...后我可立即同步推进' readiness stall"
+printf '{"content":"待视觉设计团队把新版移动端双栏交互与购买续费高清设计定稿完整推送到仓库后，即可同步推进 1/2/3。","step_index":10,"thinking":"ok","type":"PLANNER_RESPONSE"}\n' >> "$RULING_TR"
+rm -f "$MW_REPO/.omnipowers/continuous-gate"*.last
+out_mm_readiness_long="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-pretool","cwd":"%s","transcriptPath":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" "$RULING_TR" | LC_ALL=C bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_mm_readiness_long" '"decision":[[:space:]]*"continue"' "active managed-mode gate catches >25-char Chinese clause + 即可同步推进 under LC_ALL=C"
+printf '{"content":"Next steps I can advance once the upstream visual design review concludes: wire the three modules.","step_index":10,"thinking":"ok","type":"PLANNER_RESPONSE"}\n' >> "$RULING_TR"
+rm -f "$MW_REPO/.omnipowers/continuous-gate"*.last
+out_mm_readiness_en="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-pretool","cwd":"%s","transcriptPath":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" "$RULING_TR" | LC_ALL=C bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_mm_readiness_en" '"decision":[[:space:]]*"continue"' "active managed-mode gate catches English 'Next steps I can advance' readiness stall"
+printf '{"content":"已完成修复：封堵了“待设计稿推送后，我将立即推进 1/2/3”与“下一步我可推进 1/2/3”及 `下一步可立即推进` 的违规停轮；绝不写待设计稿推送后我可立即推进，and did not stop saying once X arrives I can immediately advance。等待心跳超时后，客户端会立即启动重连流程。Once the UI renders, the CLI will start. 待你提供正式生产签名证书后我可立即推进线上发版（已记为推迟的操作 M2）。","step_index":10,"thinking":"ok","type":"PLANNER_RESPONSE"}\n' >> "$RULING_TR"
+rm -f "$MW_REPO/.omnipowers/continuous-gate"*.last
+out_mm_readiness_fp="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-pretool","cwd":"%s","transcriptPath":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" "$RULING_TR" | LC_ALL=C bash ./hooks/checkpoint.sh --gate)"
+[ "$out_mm_readiness_fp" = '{"decision":"stop"}' ] && ok "active managed-mode gate does NOT false-positive on third-person/CLI prose, meta-quotes, negations, or explicit deferred actions" || bad "false positive on third-person/CLI/meta-quotes/deferred action: $out_mm_readiness_fp"
+printf '{"content":"生产发版已记为推迟的操作 M2，你是希望先走灰度还是全量，请你裁定？","step_index":10,"thinking":"ok","type":"PLANNER_RESPONSE"}\n' >> "$RULING_TR"
+rm -f "$MW_REPO/.omnipowers/continuous-gate"*.last
+out_mm_def_plus_ruling="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-pretool","cwd":"%s","transcriptPath":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" "$RULING_TR" | LC_ALL=C bash ./hooks/checkpoint.sh --gate)"
+assert_contains "$out_mm_def_plus_ruling" '"decision":[[:space:]]*"continue"' "active managed-mode gate still blocks ruling question in the same sentence as a deferred-action note"
+printf '{"content":"待设计稿完成并推送后，我可立即按最终定稿同步推进 1/2/3。","step_index":10,"thinking":"%s","type":"PLANNER_RESPONSE"}\n' "$long_clean_thinking" >> "$RULING_TR"
 rm -f "$MW_REPO/.omnipowers/continuous-gate"*.last
 out_mm_ruling_nopy="$(cd "$MW_REPO/.agents" && printf '{"conversationId":"conv-pretool","cwd":"%s","transcriptPath":"%s","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' "$MW_REPO" "$RULING_TR" | LC_ALL=C POSIXLY_CORRECT=1 PATH="$NO_PY_BIN" "$NO_PY_BIN/bash" ./hooks/checkpoint.sh --gate)"
 assert_contains "$out_mm_ruling_nopy" '"decision":"continue"' "active managed-mode shell fallback (LC_ALL=C, no python3) extracts content before 1800-char thinking and blocks ruling reply"

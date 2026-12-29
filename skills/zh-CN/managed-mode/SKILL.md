@@ -1,6 +1,6 @@
 ---
 name: managed-mode
-description: 仅在用户明确开启或结束托管模式，或 .omnipowers/managed-mode 处于激活状态时使用——“进入托管模式”、“请进入 4 小时的托管模式”、“退出托管模式”、带任意动词的“托管模式”、“managed mode”——你 MUST 靠调研自决每项裁定并直接落地目标内全部阶段（绝不询问用户或附“告诉我一声即开工”式陈述停轮），退出后回放记录，且本技能 MUST NOT 在没有明确请求或激活的 .omnipowers/managed-mode 时触发
+description: 仅在用户明确开启或结束托管模式，或 .omnipowers/managed-mode 处于激活状态或正在回放托管裁定记录时使用——“进入托管模式”、“请进入 4 小时的托管模式”、“退出托管模式”、带任意动词的“托管模式”、“managed mode”——你 MUST 靠调研自决每项裁定并直接落地目标内全部阶段（绝不询问用户或附“告诉我一声即开工”式陈述停轮），退出后回放记录，且本技能 MUST NOT 在没有明确请求、激活的 .omnipowers/managed-mode 或进行中的裁定回放时触发
 ---
 
 # 托管模式
@@ -64,6 +64,7 @@ record=<裁定记录解析后的临时路径>
 - 已过 `deadline=` 截止时间时 → 你 MUST 完成并提交手头这一步，随后退出；用户结束模式或 `continuous-work-mode` 因经验证的端到端交付而停用时 → 你 MUST 立即退出。
 - 托管模式以任何方式结束时 → 你 MUST 删除 `.omnipowers/managed-mode` 并自动进入 `continuous-work-mode` 继续托管目标中尚未完成的部分（清除哨兵文件中沿用的托管 `deadline=`，用户已自行开启的 `continuous-work-mode` 原样延续，目标已全部交付时按自身规则立即停用），MUST 先做完不需要用户的工作，并在这一轮结束时 MUST 按 `confirming-with-the-user` 逐条回放裁定记录（写明实际改动与每项的撤回代价，每条答复入台账后再回放下一条；无记录条目时内联说明本次零裁定记录项）。
 - 用户否决某项已记录的选择时 → 你 MUST 按裁定记录的 `范围：`（路径与符号）定向编辑撤回这项裁定对应的代码与配置改动，不把裁定与 git 提交耦合（提交粒度只归 `committing-work` 与宿主 `vcs` 管），按用户的选择实现并重新验证。
+- 回放期间用户的答复批准或解锁了推迟的操作、建议新目标或下一阶段范围（或敲定了最后一条回放记录且仍有已获批的无阻塞工作）时 → 你 MUST 按 `confirming-with-the-user` 与 `keeping-work-in-flight` 在同一轮立即执行或派发其中所有无阻塞范围，仍有多步工作待完成时 MUST 保持或重新启用 `continuous-work-mode`（安装轮次结束闸门），且仍存在本轮既未执行也未派发的无阻塞范围时 MUST NOT 仅凭回放落档确认或下一步状态同步结束轮次。
 
 ## 危险信号 — 停下
 

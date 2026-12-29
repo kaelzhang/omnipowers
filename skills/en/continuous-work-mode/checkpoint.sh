@@ -485,7 +485,7 @@ split_sentences() {
         q = index(rest, cq)
         if (q == 0) { out = out oq rest; s = ""; break }
         inner = substr(rest, 1, q - 1)
-        if (inner !~ /(告诉我一声|你回|请回|请直接回|请你|请您|需要你|需要您|由你|由您|要不要|是不是|需不需要|用不用|是否|推进哪|裁定|拍板|let me know|reply with|respond with|which part)/)
+        if (inner !~ /(告诉我一声|((我|我们)(可(以)?|将|会)|即可)(立即|立刻|马上|同步)?(推进|开工|开始|启动)|(下一步|后续)(同步状态|(我|我们)?可)|你回|请回|请直接回|请你|请您|需要你|需要您|由你|由您|要不要|是不是|需不需要|用不用|是否|推进哪|裁定|拍板|let me know|((can|will)|'\''ll) (immediately )?(advance|start|begin)|next steps? (i|we) can|reply with|respond with|which part)/)
           out = out oq inner cq
         s = substr(rest, q + length(cq))
       }
@@ -900,9 +900,10 @@ PY
   fi
   if [ -n "$reply_tail" ]; then
     reply_sanitized=$(printf '%s\n' "$reply_tail" | split_sentences | sed -E \
-      -e 's/要不要/是否要/g; s/是不是/是否/g; s/需不需要/是否需要/g; s/用不用/是否要/g; s/(不要|不用|不必|无需|无须|不需要|不请|不让|没有让|未让|没有请|未请|免去|切勿|绝不|决不|并非|不是).{0,60}(裁定|拍板|回(复)?[[:space:]\*`"]*([a-d1-9]|方案|选项|一个字母|两个字母)|告诉我一声|开始|开工)//g' \
-      -e 's/(do[[:space:]]+not|don'\''t|need[[:space:]]+not|no[[:space:]]+need[[:space:]]+to|without[[:space:]]+asking|never).{0,80}(reply|respond|let[[:space:]]+me[[:space:]]+know)([[:space:]]+with[[:space:]]+(option[[:space:]]+)?[a-d])?//g')
-    if printf '%s\n' "$reply_sanitized" | grep -qE '(你回|请(直接)?回(复)?)[[:space:]\*`"]*(((方案|选项)[[:space:]\*`"]*)*)([a-d1-9]|一个字母|两个字母)|(请你|请您|需要你|需要您|由你|由您|交由你|烦请你|麻烦你)(来|先)?(裁定|拍板)|告诉我一声.{0,50}(开工|开始|推进|启动)|(要不要|是否(需要|希望|要)?)[[:space:]]*(我[[:space:]]*)?(现在|立刻|马上)?[[:space:]]*.{0,32}(开始|开工|推进)|(先|现在|要)?(开工)?推进哪(几块|些工作|些模块|一部分)|(reply|respond)[[:space:]]+with[[:space:]]+(option[[:space:]]+)?[a-d]([^a-z0-9_]|$)|let[[:space:]]+me[[:space:]]+know[[:space:]]+(if|when)[[:space:]]+you.{0,50}(start|begin)|which[[:space:]]+parts?[[:space:]]+(should[[:space:]]+i|to)[[:space:]]+(start|work[[:space:]]+on)'; then
+      -e 's/(待|等).{1,180}(推进|开始|开工|启动).{0,60}(记为|记入).{0,36}推迟(的)?操作//g; s/(记为|记入).{0,36}推迟(的)?操作.{0,60}(待|等).{1,180}(推进|开始|开工|启动)//g; s/(^|[^a-z0-9_])once[[:space:]].{1,180}(advance|start|begin).{0,60}recorded[[:space:]]+as[[:space:]]+a[[:space:]]+deferred[[:space:]]+action//g' \
+      -e 's/要不要/是否要/g; s/是不是/是否/g; s/需不需要/是否需要/g; s/用不用/是否要/g; s/(不要|不用|不必|无需|无须|不需要|不请|不让|没有让|未让|没有请|未请|免去|切勿|绝不|决不|并非|不是|不会|并未).{0,180}(裁定|拍板|回(复)?[[:space:]\*`"]*([a-d1-9]|方案|选项|一个字母|两个字母)|告诉我一声|开始|开工|推进|启动)//g' \
+      -e 's/(do[[:space:]]+not|don'\''t|did[[:space:]]+not|didn'\''t|will[[:space:]]+not|won'\''t|need[[:space:]]+not|no[[:space:]]+need[[:space:]]+to|without[[:space:]]+asking|never).{0,140}(reply|respond|let[[:space:]]+me[[:space:]]+know|(i|we)([[:space:]]+(can|will)|'\''ll)[[:space:]]+(immediately[[:space:]]+)?(advance|start|begin)|next[[:space:]]+steps?)([[:space:]]+with[[:space:]]+(option[[:space:]]+)?[a-d])?//g')
+    if printf '%s\n' "$reply_sanitized" | grep -qE '(你回|请(直接)?回(复)?)[[:space:]\*`"]*(((方案|选项)[[:space:]\*`"]*)*)([a-d1-9]|一个字母|两个字母)|(请你|请您|需要你|需要您|由你|由您|交由你|烦请你|麻烦你)(来|先)?(裁定|拍板)|告诉我一声.{0,90}(开工|开始|推进|启动)|(待|等).{1,180}后.{0,48}((我|我们)(可(以)?|将|会)(立即|立刻|马上|同步).{0,90}(推进|开始|开工|启动)|即可(立即|立刻|马上|同步)?.{0,60}(推进|开工))|(下一步|后续)(同步状态.{0,90}(待|等)|(我|我们)?可(以)?(立即|立刻|马上|同步)?推进)|(要不要|是否(需要|希望|要)?)[[:space:]]*(我[[:space:]]*)?(现在|立刻|马上)?[[:space:]]*.{0,48}(开始|开工|推进)|(先|现在|要)?(开工)?推进哪(几块|些工作|些模块|一部分)|(reply|respond)[[:space:]]+with[[:space:]]+(option[[:space:]]+)?[a-d]([^a-z0-9_]|$)|let[[:space:]]+me[[:space:]]+know[[:space:]]+(if|when)[[:space:]]+you.{0,80}(start|begin)|(^|[^a-z0-9_])once[[:space:]].{1,180}[^a-z0-9_](i|we)([[:space:]]+(can|will)|'\''ll)[[:space:]]+(immediately[[:space:]]+)?(advance|start|begin)([^a-z0-9_]|$)|(^|[^a-z0-9_])next[[:space:]]+steps?[[:space:]]+(i|we)[[:space:]]+can[[:space:]]+(immediately[[:space:]]+)?(advance|start|begin)([^a-z0-9_]|$)|which[[:space:]]+parts?[[:space:]]+(should[[:space:]]+i|to)[[:space:]]+(start|work[[:space:]]+on)'; then
       REPLY_VIOLATION_TAIL="$reply_tail"
       add "managed-mode active: reply asks the user for a ruling or go-ahead — decide by research, record M<n>, and execute in-goal work directly without asking"
     fi

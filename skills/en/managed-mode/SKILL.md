@@ -1,6 +1,6 @@
 ---
 name: managed-mode
-description: Use only when the user explicitly starts or ends managed mode, or while .omnipowers/managed-mode is active — "enter managed mode", "enter managed mode for 4 hours", "exit managed mode", "managed mode" — you MUST decide every ruling through research and execute all in-goal phases directly without asking the user or stopping with a go-ahead offer, replay the record after exit, and this skill MUST NOT fire without an explicit request or active .omnipowers/managed-mode
+description: Use only when the user explicitly starts or ends managed mode, or while .omnipowers/managed-mode is active or recorded managed rulings are being replayed — "enter managed mode", "enter managed mode for 4 hours", "exit managed mode", "managed mode" — you MUST decide every ruling through research and execute all in-goal phases directly without asking the user or stopping with a go-ahead offer, replay the record after exit, and this skill MUST NOT fire without an explicit request, active .omnipowers/managed-mode, or active ruling replay
 ---
 
 # Managed Mode
@@ -64,6 +64,7 @@ Ruling record — a temporary `work-state` artifact resolved per `using-omnipowe
 - `deadline=` has passed → you MUST finish and commit the step in hand, then exit; the user ends the mode, or `continuous-work-mode` disarms on verified end-to-end delivery → you MUST exit immediately.
 - Exiting managed mode (for any exit condition) → you MUST delete `.omnipowers/managed-mode` and automatically enter `continuous-work-mode` for the remaining unfinished part of the managed goal (clearing any managed `deadline=` carried in its sentinel, preserving any user-started `continuous-work-mode` as-is, and letting it disarm immediately when the goal is already fully delivered), MUST finish any work that does not require the user first, and at the end of that round MUST replay recorded entries one by one under `confirming-with-the-user` (stating what changed and what reversing each costs, recording each answer in the ledger before presenting the next; or state inline that zero entries were recorded).
 - The user rejects a recorded choice → you MUST reverse that ruling's code and config changes cleanly by targeted edits from its `scope:` (paths and symbols), without coupling rulings to git commits (commit granularity belongs to `committing-work` and host `vcs`), implement the user's choice, and re-verify.
+- During replay, the user's reply approves or unlocks a deferred action, proposed goal, or next-phase scope (or settles the last replayed entry while approved unblocked work remains) → you MUST execute or dispatch every unblocked scope in that same round under `confirming-with-the-user` and `keeping-work-in-flight`, MUST keep or re-arm `continuous-work-mode` (installing its gate) when multi-step work remains, and MUST NOT end the round on the replay-recording confirmation or a next-step status summary while any unblocked scope remains unexecuted and undispatched.
 
 ## Red Flags — STOP
 

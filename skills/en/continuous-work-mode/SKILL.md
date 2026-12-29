@@ -48,7 +48,7 @@ repo=<path to another repo to watch>         # optional, repeatable
 
 ## Permitted Round Ends & Disarming
 
-Permitted round end — delivery of the goal with all acceptance items verified end-to-end and checked and all checkpoint checks, affected test suites, and required reviews clear (disarming in that same round); a decision `confirming-with-the-user` assigns to the user; expiry of `deadline=`; or the user's explicit stop.
+Permitted round end — delivery of the goal with all acceptance items verified end-to-end and checked and all checkpoint checks, affected test suites, and required reviews clear (disarming in that same round); every currently unblocked scope running in flight as a host-tracked dispatch (or every unblocked scope already executed or in flight while remaining unlaunched items are isolated on an unavailable external input under `confirming-with-the-user`); a decision `confirming-with-the-user` assigns to the user; expiry of `deadline=`; or the user's explicit stop.
 
 - The mode is armed → you MUST NOT end a round outside the permitted round ends, on a progress summary, intermediate task completion, an assessment or plan handoff offering to start on the user's go-ahead, or any question or closing offer `confirming-with-the-user` forbids.
 - A checkpoint finding cannot be cleared and the gate lets the round through → you MUST name that finding explicitly in your report rather than leaving it silent.
